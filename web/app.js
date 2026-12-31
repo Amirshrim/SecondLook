@@ -43,12 +43,13 @@ function showScreen(...ids) {
   window.scrollTo(0, 0);
 }
 
-// Shows a message at the top, or hides it when there is nothing to say.
+// Shows a message at the top and scrolls to it, or hides it when there is nothing to say.
 function notify(text = "", tryAgain = null) {
   find("notice").textContent = text;
   find("notice").hidden = !text;
   find("try-again").hidden = !tryAgain;
   find("try-again").onclick = tryAgain;
+  if (text) window.scrollTo(0, 0);
 }
 
 // Turns the buttons off while we wait, so nothing is sent twice.
@@ -73,6 +74,7 @@ async function send(method, address, body, tryAgain) {
   const isForm = body instanceof FormData;
   setWaiting(true);
   notify();
+  const slowMessage = setTimeout(() => notify("Working on it. This can take a moment."), 1000);
   try {
     const response = await fetch(address, {
       method,
@@ -84,11 +86,13 @@ async function send(method, address, body, tryAgain) {
       return null;
     }
     const answer = await response.json();
+    notify();
     if (response.ok) return answer;
     notify(typeof answer.detail === "string" ? answer.detail : "Check the numbers and try again.");
   } catch {
     notify("No connection. Stay on this page and try again.", tryAgain);
   } finally {
+    clearTimeout(slowMessage);
     setWaiting(false);
   }
   return null;
@@ -298,7 +302,9 @@ async function showLog() {
       const card = makeButton("", () => sendJob("GET", `/api/jobs/${saved.id}`));
       const name = [saved.tree || "tree", saved.customer].filter(Boolean).join(", ");
       card.append(makeLine(name, saved.price ? dollars(saved.price) : "Draft"));
-      card.append(make("span", describeStatus(saved), "small"));
+      const date = new Date(saved.created_at.replace(" ", "T") + "Z"); // the server saves the time in UTC
+      const day = date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      card.append(make("span", `${day}. ${describeStatus(saved)}`, "small"));
       return card;
     }),
   );
