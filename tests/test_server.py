@@ -9,7 +9,7 @@ from PIL import Image
 from app import server, storage, understand
 from app.understand import SAVED_RESPONSES, AIFailed, Reading
 
-OAK, PINE, OAK_ANSWERS, PINE_ANSWERS = [saved["text"] for saved in SAVED_RESPONSES]
+OAK, PINE, MAPLE, OAK_ANSWERS, PINE_ANSWERS = [saved["text"] for saved in SAVED_RESPONSES]
 
 
 BUSINESS = {
@@ -123,6 +123,31 @@ def test_pine_shows_the_price_with_and_without_a_crane(phone):
     ]
 
 
+def test_something_outside_the_table_adds_only_the_hours_he_gives(phone):
+    job = phone.post("/api/jobs", data={"text": MAPLE}).json()
+    job = tap(phone, job, {"trunk": "None seen", "stump": "No", "haul": "No"})
+    [nest] = job["remarks"]
+    assert (nest["words"], nest["hours"]) == ("a wasp nest up top", None)
+    hours_without_it = job["options"][0]["hours"]
+    assert job["question"] is None and agree(phone, job, 1200).status_code == 409  # he didn't say yet
+
+    address = f"/api/jobs/{job['id']}/answers"
+    assert phone.put(address, json={"remark_hours": {nest["id"]: -1}}).status_code == 422
+    skipped = phone.put(address, json={"remark_hours": {nest["id"]: 0}}).json()
+    assert skipped["options"][0]["hours"] == hours_without_it
+    job = phone.put(address, json={"remark_hours": {nest["id"]: 1.5}}).json()
+    assert job["options"][0]["hours"] == hours_without_it + 1.5
+    agreed = agree(phone, job, job["options"][0]["price"]).json()
+    assert agreed["hours"] == hours_without_it + 1.5 and "wasp" not in agreed["quote"]
+
+
+def test_the_same_remark_is_kept_once_and_only_two_are_asked(phone):
+    job_id = phone.post("/api/jobs", data={"text": MAPLE}).json()["id"]
+    server.save_remarks(job_id, ["wasp nest", "old tree house", "a parked boat"])
+    words = [remark["words"] for remark in storage.load_remarks(job_id)]
+    assert words == ["a wasp nest up top", "old tree house"]
+
+
 def test_changing_an_answer_cancels_the_agreed_price(phone):
     job = tap(phone, quoted_oak(phone), {"drag": "Short and flat"})
     assert job["price"] is None and job["options"][0]["hours"] == 12
@@ -182,10 +207,10 @@ def test_answers_the_ai_made_up_are_dropped(monkeypatch):
         {"question": "size", "answer": "70 feet", "his_words": "seventy feet"},  # not on the list
         {"question": "job", "answer": "Removal", "his_words": "Take down"},
     ]
-    reading = Reading.model_validate({"tree": "white oak", "answers": made_up})
+    reading = Reading.model_validate({"tree": "white oak", "answers": made_up, "remarks": ["a beehive"]})
     monkeypatch.setattr(understand, "ask_model", lambda *_: reading)
     result = understand.understand("Take down an oak, seventy feet.", None)
-    assert result == ("", {"job": "Removal"}, {"job": "Take down"})
+    assert result == ("", {"job": "Removal"}, {"job": "Take down"}, [])
 
 
 def test_bad_input_is_refused(phone):

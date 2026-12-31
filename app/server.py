@@ -18,10 +18,11 @@ from app.pdf import clean_logo, draw_quote
 from app.price import price_options, wires_are_cleared
 from app.questions import FACTORS, TABLE, choose_questions, keep_valid, next_question, warnings
 from app.quote import quote_sections, wood_note, write_message
-from app.understand import SAVED_RESPONSES, AIFailed, has_key, transcribe, understand
+from app.understand import SAVED_RESPONSES, AIFailed, has_key, transcribe, understand, was_said
 
 MAX_AUDIO_BYTES = 10_000_000  # a safety net: the phone already stops recording after two minutes
 MAX_LOGO_BYTES = 10_000_000  # a photo from a phone fits
+MAX_REMARKS = 2  # for each job, so this never becomes a second list of questions
 ONE_YEAR = 365 * 24 * 60 * 60
 
 load_dotenv()  # reads the AI key from the .env file, if there is one
@@ -58,6 +59,7 @@ class Business(BaseModel):
 class TappedAnswers(BaseModel):
     answers: dict[str, str] = {}
     utility_called: bool | None = None
+    remark_hours: dict[int, Annotated[float, Field(ge=0, le=100)]] = {}  # remark id -> hours it adds
 
 
 class AgreedPrice(BaseModel):
@@ -136,6 +138,15 @@ def was_tapped(job: dict[str, Any], name: str) -> bool:
     return name in job["answers"] and name not in job["heard_words"]
 
 
+# Saves the remarks we don't have yet, up to the limit. He may mention the same thing twice.
+def save_remarks(job_id: int, remarks: list[str]) -> None:
+    for remark in remarks:
+        known = [saved["words"] for saved in storage.load_remarks(job_id)]
+        is_new = not any(was_said(remark, words) or was_said(words, remark) for words in known)
+        if is_new and len(known) < MAX_REMARKS:
+            storage.add_remark(job_id, remark)
+
+
 # Reads everything the AI hasn't read yet. If the AI fails, the recording stays saved and the problem is returned.
 def read_recordings(job: dict[str, Any]) -> str | None:
     try:
@@ -144,9 +155,10 @@ def read_recordings(job: dict[str, Any]) -> str | None:
             if text is None:
                 text = transcribe(recording["audio"], recording["file_name"])
                 storage.save_transcript(recording["id"], text)
-            tree, heard, words = understand(text, recording["question"])
+            tree, heard, words, remarks = understand(text, recording["question"])
             heard = {name: answer for name, answer in heard.items() if not was_tapped(job, name)}
             save_answers(job, heard, {name: words[name] for name in heard})
+            save_remarks(job["id"], remarks)
             if tree:
                 job["tree"] = tree
                 storage.update_job(job["id"], tree=tree)
@@ -187,6 +199,8 @@ def describe_job(job: dict[str, Any], owner_id: str, problem: str | None = None)
     # Only his own finished jobs count. The made-up samples must never change his price.
     own_jobs = [saved for saved in storage.load_jobs(owner_id) if not saved["is_sample"]]
     past_jobs = [saved for saved in own_jobs if saved["actual_hours"] is not None]
+    remarks = storage.load_remarks(job["id"])
+    remark_hours = sum(remark["hours"] or 0 for remark in remarks)
     quote = storage.load_quote(job["id"]) or {}
     return {
         **job,
@@ -197,9 +211,10 @@ def describe_job(job: dict[str, Any], owner_id: str, problem: str | None = None)
         "has_unread": bool(storage.load_unread_recordings(job["id"])),
         "said": storage.load_words(job["id"]),
         "question": question,
+        "remarks": remarks,
         "warnings": warnings(answers, job["utility_called"]),
         "wires_cleared": wires_cleared,
-        "options": price_options(answers, rates_of(owner_id), past_jobs) if can_price else [],
+        "options": (price_options(answers, rates_of(owner_id), past_jobs, remark_hours) if can_price else []),
     }
 
 
@@ -289,13 +304,16 @@ def answer_by_voice(
     return describe_job(job, owner_id, add_words(job, text, audio, question))
 
 
-# Step 2, by tapping. Also used to correct an answer, or to say the utility was called.
+# Step 2, by tapping. Also used to correct an answer, to say the utility was called,
+# or to say how many hours a remark adds.
 @app.put("/api/jobs/{job_id}/answers")
 def answer_by_tapping(owner_id: Owner, job: Job, tapped: TappedAnswers) -> dict[str, Any]:
     save_answers(job, tapped.answers, {})
     if tapped.utility_called is not None:
         job["utility_called"] = tapped.utility_called
         storage.update_job(job["id"], utility_called=tapped.utility_called)
+    for remark_id, hours in tapped.remark_hours.items():
+        storage.save_remark_hours(job["id"], remark_id, hours)
     return describe_job(job, owner_id)
 
 
@@ -315,7 +333,8 @@ def agree_on_price(owner_id: Owner, job: Job, agreed: AgreedPrice) -> dict[str, 
     described = describe_job(job, owner_id)
     options = described["options"]
     option = next((option for option in options if option["with_crane"] == agreed.with_crane), None)
-    if option is None or described["question"]:
+    has_open_remark = any(remark["hours"] is None for remark in described["remarks"])
+    if option is None or described["question"] or has_open_remark:
         raise HTTPException(409, "Answer the questions first, then agree to a price.")
     old_quote = storage.load_quote(job["id"])
     number = old_quote["number"] if old_quote else storage.next_quote_number(owner_id)

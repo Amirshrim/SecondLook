@@ -7,7 +7,8 @@
       "answers": [
         {"question": "job", "answer": "Removal", "his_words": "taking out"},
         {"question": "under", "answer": "House, pool or fence", "his_words": "leans a little toward the house"}
-      ]
+      ],
+      "remarks": []
     }
   },
   {
@@ -19,7 +20,25 @@
         {"question": "job", "answer": "Removal", "his_words": "remove"},
         {"question": "under", "answer": "House, pool or fence", "his_words": "over a pool enclosure"},
         {"question": "haul", "answer": "Yes", "his_words": "haul the debris"}
-      ]
+      ],
+      "remarks": []
+    }
+  },
+  {
+    "title": "Maple with a wasp nest", "answers_for": null,
+    "text": "Take down a maple, about fifty feet, no wires, nothing under it. There's a wasp nest up top. No crane, short flat drag, and the truck can get to it.",
+    "response": {
+      "tree": "maple",
+      "answers": [
+        {"question": "job", "answer": "Removal", "his_words": "take down"},
+        {"question": "size", "answer": "30 to 60 ft", "his_words": "about fifty feet"},
+        {"question": "wires", "answer": "None", "his_words": "no wires"},
+        {"question": "under", "answer": "Nothing", "his_words": "nothing under it"},
+        {"question": "crane", "answer": "No", "his_words": "no crane"},
+        {"question": "drag", "answer": "Short and flat", "his_words": "short flat drag"},
+        {"question": "access", "answer": "Truck or loader", "his_words": "the truck can get to it"}
+      ],
+      "remarks": ["a wasp nest up top"]
     }
   },
   {
@@ -33,7 +52,8 @@
         {"question": "crane", "answer": "No", "his_words": "I wouldn't bring a crane"},
         {"question": "drag", "answer": "Long and sloped", "his_words": "150 foot drag with a slope"},
         {"question": "access", "answer": "People only", "his_words": "only people fit through the gate"}
-      ]
+      ],
+      "remarks": []
     }
   },
   {
@@ -48,7 +68,8 @@
         {"question": "drag", "answer": "Short and flat", "his_words": "Short flat drag"},
         {"question": "access", "answer": "Truck or loader", "his_words": "the truck gets right up to it"},
         {"question": "stump", "answer": "No", "his_words": "Leave the stump"}
-      ]
+      ],
+      "remarks": []
     }
   }
 ]

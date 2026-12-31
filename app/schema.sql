@@ -42,6 +42,14 @@ CREATE TABLE IF NOT EXISTS recordings (
     is_read   INTEGER NOT NULL DEFAULT 0
 );
 
+-- Things he mentioned that are not in the decision table, such as a wasp nest. He decides how many hours each one adds.
+CREATE TABLE IF NOT EXISTS remarks (
+    id     INTEGER PRIMARY KEY,
+    job_id INTEGER NOT NULL REFERENCES jobs (id),
+    words  TEXT NOT NULL,              -- his own words
+    hours  REAL                        -- empty until he answers; 0 means it adds nothing
+);
+
 -- What he told us about his business. It appears on every quote.
 CREATE TABLE IF NOT EXISTS businesses (
     owner_id TEXT PRIMARY KEY REFERENCES owners (id),

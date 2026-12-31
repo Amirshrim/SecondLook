@@ -174,6 +174,28 @@ def load_words(job_id: int) -> list[str]:
         return [row["text"] for row in rows]
 
 
+def add_remark(job_id: int, words: str) -> None:
+    with open_database() as database:
+        database.execute("INSERT INTO remarks (job_id, words) VALUES (?, ?)", (job_id, words))
+
+
+# Loads the things he mentioned that are not in the decision table, oldest first.
+def load_remarks(job_id: int) -> list[dict[str, Any]]:
+    with open_database() as database:
+        rows = database.execute(
+            "SELECT id, words, hours FROM remarks WHERE job_id = ? ORDER BY id", (job_id,)
+        )
+        return [dict(row) for row in rows]
+
+
+# Saves how many hours a remark adds. The job must match, so nobody can change a remark on another job.
+def save_remark_hours(job_id: int, remark_id: int, hours: float) -> None:
+    with open_database() as database:
+        database.execute(
+            "UPDATE remarks SET hours = ? WHERE id = ? AND job_id = ?", (hours, remark_id, job_id)
+        )
+
+
 # Keeps the text of a recording and deletes the sound, which is no longer needed.
 def save_transcript(recording_id: int, text: str) -> None:
     with open_database() as database:

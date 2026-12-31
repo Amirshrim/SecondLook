@@ -52,6 +52,11 @@ def test_rotten_tree_gets_a_lift_only_where_it_fits():
     assert people_only["bring"] == ["One more ground worker"]
 
 
+def test_learning_does_not_change_the_hours_he_added():
+    result = estimate(EASY, RATES, past_jobs(3), with_crane=False, remark_hours=2)
+    assert (result["hours"], result["hours_before_learning"]) == (8 * 1.5 + 2, 10)
+
+
 def test_the_lines_add_up_to_the_price():
     result = estimate(OAK, RATES, past_jobs(3), with_crane=True)
     assert round(sum(result["hours_by_question"].values()), 1) == result["hours"]

@@ -59,13 +59,19 @@ def what_to_bring(answers: dict[str, str], with_crane: bool) -> list[str]:
 
 
 # Calculates one full estimate, with or without a crane.
+# "remark_hours" is what he added himself for things that are not in the decision table.
 def estimate(
-    answers: dict[str, str], rates: dict[str, int], past_jobs: list[dict[str, Any]], with_crane: bool
+    answers: dict[str, str],
+    rates: dict[str, int],
+    past_jobs: list[dict[str, Any]],
+    with_crane: bool,
+    remark_hours: float = 0,
 ) -> dict[str, Any]:
     hours_by = hours_by_question(answers, with_crane)
-    hours_before_learning = sum(hours_by.values())
+    table_hours = sum(hours_by.values())
+    hours_before_learning = table_hours + remark_hours
     hours_ratio, crew_rate = learn(answers, rates["crew_hour"], past_jobs)
-    hours = round(hours_before_learning * hours_ratio, 1)
+    hours = round(table_hours * hours_ratio + remark_hours, 1)  # his own number stays as he gave it
     if hours != hours_before_learning:
         hours_by["past_jobs"] = round(hours - hours_before_learning, 1)
 
@@ -95,7 +101,7 @@ def wires_are_cleared(answers: dict[str, str], utility_called: bool) -> bool:
 
 # Gives the estimates he can choose from. Unless he ruled out a crane, a removal gets both prices.
 def price_options(
-    answers: dict[str, str], rates: dict[str, int], past_jobs: list[dict[str, Any]]
+    answers: dict[str, str], rates: dict[str, int], past_jobs: list[dict[str, Any]], remark_hours: float = 0
 ) -> list[dict[str, Any]]:
     if answers["job"] == "Trim" or answers.get("crane") == "No":
         choices = [False]
@@ -103,4 +109,4 @@ def price_options(
         choices = [True, False]
     else:
         choices = [False, True]
-    return [estimate(answers, rates, past_jobs, with_crane) for with_crane in choices]
+    return [estimate(answers, rates, past_jobs, with_crane, remark_hours) for with_crane in choices]
