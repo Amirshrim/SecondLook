@@ -29,7 +29,7 @@ Once the wires are cleared, the price follows every answer. If he mentions somet
 | `app/decision_table.json`, `app/saved_responses.json`, `app/sample_jobs.json` | JSON | Questions, hours, warnings, equipment and rates, changed only here; real AI responses for running without a key; made-up projects |
 | `web/index.html`, `web/style.css`, `web/app.js` | HTML, CSS, JavaScript | The screens, how they look, and what the buttons do |
 | `tests/`, `pyproject.toml`, `uv.lock` | Python, TOML | Checks the rules and the whole workflow; the packages and their versions |
-| `.github/workflows/pipeline.yml`, `Dockerfile`, `compose.yaml` | YAML, Dockerfile | What runs on every push; packs the app; runs it with https and a disk |
+| `.github/workflows/pipeline.yml`, `deploy/Dockerfile`, `deploy/compose.yaml` | YAML, Dockerfile | What runs on every push; packs the app; runs it with https and a disk |
 
 ## How the AI is kept in check
 

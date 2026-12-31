@@ -38,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Build image
-        run: docker build --tag ghcr.io/amirshrim/secondlook:$VERSION .
+        run: docker build --file deploy/Dockerfile --tag ghcr.io/amirshrim/secondlook:$VERSION .
       - name: Push image
         run: |
           echo "${{ github.token }}" | docker login ghcr.io --username ${{ github.actor }} --password-stdin
@@ -58,6 +58,10 @@ jobs:
     env:
       DOMAIN: localhost
       HTTPS_PORT: 8443  # on some of GitHub's machines the usual port, 443, is already taken
+    # The commands below run in the folder of compose.yaml.
+    defaults:
+      run:
+        working-directory: deploy
     steps:
       - uses: actions/checkout@v7
       - name: Download image

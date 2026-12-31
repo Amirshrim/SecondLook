@@ -1,4 +1,5 @@
 # Packs the app with everything it needs, so it runs the same on every machine.
+# Build it from the main folder, so it can reach app/ and web/: docker build --file deploy/Dockerfile .
 FROM ghcr.io/astral-sh/uv:0.14-python3.12-trixie-slim
 WORKDIR /secondlook
 
