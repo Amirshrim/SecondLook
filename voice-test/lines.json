@@ -1,0 +1,312 @@
+[
+ {
+  "id": "hi",
+  "en": "Hi! I'll guide you step by step.",
+  "he": "היי! אני אלווה אתכם שלב אחרי שלב."
+ },
+ {
+  "id": "opening",
+  "en": "Opening the camera.",
+  "he": "פותחים את המצלמה."
+ },
+ {
+  "id": "plant-hello",
+  "en": "Hi! Show me the whole plant, from the pot to the top.",
+  "he": "היי! בואו נתחיל. הראו לי את כל הצמח, מהעציץ ועד למעלה."
+ },
+ {
+  "id": "plant-size-ask",
+  "en": "Show me the whole plant, from the pot to the top.",
+  "he": "הראו לי את כל הצמח, מהעציץ ועד למעלה."
+ },
+ {
+  "id": "plant-size-got",
+  "en": "Great, I can see the whole plant.",
+  "he": "מעולה, רואים את כל הצמח."
+ },
+ {
+  "id": "plant-wires-ask",
+  "en": "Are there cables or a socket near it? Show me, without touching.",
+  "he": "יש ליד הצמח כבלים או שקע? הראו לי, בלי לגעת."
+ },
+ {
+  "id": "plant-wires-got",
+  "en": "I see the cables. Please don't touch them.",
+  "he": "רואים את הכבלים. לא לגעת בהם בבקשה."
+ },
+ {
+  "id": "plant-under-ask",
+  "en": "Now show me what's around the plant.",
+  "he": "עכשיו הראו לי מה יש מסביב לצמח."
+ },
+ {
+  "id": "plant-under-got",
+  "en": "Good, I see what's around it.",
+  "he": "יופי, רואים מה יש מסביב."
+ },
+ {
+  "id": "plant-trunk-ask",
+  "en": "Now point at the soil and the bottom of the stem.",
+  "he": "עכשיו כוונו אל האדמה, ואל תחתית הגבעול."
+ },
+ {
+  "id": "plant-trunk-got",
+  "en": "Perfect, I see the stem and the soil.",
+  "he": "מצוין, רואים את הגבעול ואת האדמה."
+ },
+ {
+  "id": "plant-gate-ask",
+  "en": "Show me a few leaves up close.",
+  "he": "הראו לי כמה עלים מקרוב."
+ },
+ {
+  "id": "plant-gate-got",
+  "en": "Nice, I can see the leaves well.",
+  "he": "יפה, רואים את העלים מצוין."
+ },
+ {
+  "id": "plant-path-ask",
+  "en": "Last thing. Show me the floor and the way to the door.",
+  "he": "ועוד משהו: הראו לי את הרצפה, ואת הדרך אל הדלת."
+ },
+ {
+  "id": "plant-path-got",
+  "en": "Got it, I see the way out.",
+  "he": "קיבלתי, רואים את הדרך החוצה."
+ },
+ {
+  "id": "plant-lost",
+  "en": "I can't see the plant. Point the phone at it.",
+  "he": "לא רואים את הצמח. כוונו אליו את הטלפון."
+ },
+ {
+  "id": "tree-size-ask",
+  "en": "Show me the whole tree, from the ground to the top.",
+  "he": "הראו לי את כל העץ, מהקרקע ועד הצמרת."
+ },
+ {
+  "id": "tree-size-got",
+  "en": "Great, I can see the whole tree.",
+  "he": "מעולה, רואים את כל העץ."
+ },
+ {
+  "id": "tree-wires-ask",
+  "en": "Look up. Show me any wires near the tree, from where you stand.",
+  "he": "עכשיו למעלה. אם יש חוטי חשמל ליד העץ, הראו לי אותם, מהמקום שבו אתם עומדים."
+ },
+ {
+  "id": "tree-wires-got",
+  "en": "I see the wires. Please stay away from them.",
+  "he": "רואים את החוטים. לא להתקרב אליהם בבקשה."
+ },
+ {
+  "id": "tree-under-ask",
+  "en": "Now show me what's under the tree and around it.",
+  "he": "עכשיו הראו לי מה יש מתחת לעץ ומסביב."
+ },
+ {
+  "id": "tree-under-got",
+  "en": "Good, I see what's around it.",
+  "he": "יופי, רואים מה יש מסביב."
+ },
+ {
+  "id": "tree-trunk-ask",
+  "en": "Point at the trunk, and use zoom to get closer.",
+  "he": "כוונו אל הגזע, והתקרבו בעזרת הזום."
+ },
+ {
+  "id": "tree-trunk-got",
+  "en": "Perfect, I see the trunk.",
+  "he": "מצוין, רואים את הגזע."
+ },
+ {
+  "id": "tree-gate-ask",
+  "en": "Now show me the gate, side to side.",
+  "he": "עכשיו הראו לי את השער, מצד לצד."
+ },
+ {
+  "id": "tree-gate-got",
+  "en": "Nice, I see the gate.",
+  "he": "יפה, רואים את השער."
+ },
+ {
+  "id": "tree-path-ask",
+  "en": "Last thing. Show me the ground from the tree to the way out.",
+  "he": "ועוד משהו: הראו לי את הקרקע, מהעץ ועד היציאה."
+ },
+ {
+  "id": "tree-path-got",
+  "en": "Got it, I see the way out.",
+  "he": "קיבלתי, רואים את הדרך החוצה."
+ },
+ {
+  "id": "tree-lost",
+  "en": "I can't see the tree. Point the phone at it.",
+  "he": "לא רואים את העץ. כוונו אליו את הטלפון."
+ },
+ {
+  "id": "up",
+  "en": "A little higher.",
+  "he": "קצת יותר למעלה."
+ },
+ {
+  "id": "down",
+  "en": "A little lower.",
+  "he": "קצת יותר למטה."
+ },
+ {
+  "id": "left",
+  "en": "Turn a little to the left.",
+  "he": "קצת שמאלה."
+ },
+ {
+  "id": "right",
+  "en": "Turn a little to the right.",
+  "he": "קצת ימינה."
+ },
+ {
+  "id": "closer",
+  "en": "Zoom in a little.",
+  "he": "עשו קצת זום פנימה."
+ },
+ {
+  "id": "wider",
+  "en": "Zoom out a little.",
+  "he": "עשו קצת זום החוצה."
+ },
+ {
+  "id": "hold",
+  "en": "Hold it like that for a moment.",
+  "he": "החזיקו ככה רגע."
+ },
+ {
+  "id": "dark",
+  "en": "It's a bit dark here. Can you turn on a light?",
+  "he": "קצת חשוך פה. אפשר להדליק אור?"
+ },
+ {
+  "id": "unsure",
+  "en": "I see part of it. Dave will check the rest.",
+  "he": "רואים חלק מזה. את השאר דייב יבדוק."
+ },
+ {
+  "id": "later",
+  "en": "No problem, let's move on.",
+  "he": "אין בעיה, ממשיכים הלאה."
+ },
+ {
+  "id": "done",
+  "en": "That's everything I need. Tap Finish.",
+  "he": "זהו, יש לי את כל מה שצריך. לחצו על סיום."
+ },
+ {
+  "id": "done-tree",
+  "en": "That's everything I need. Great job.",
+  "he": "זהו, יש לי את כל מה שצריך. כל הכבוד!"
+ },
+ {
+  "id": "back",
+  "en": "Come back to the orange dot.",
+  "he": "חזרו אל הנקודה הכתומה."
+ },
+ {
+  "id": "slower",
+  "en": "A little slower, please.",
+  "he": "קצת יותר לאט, בבקשה."
+ },
+ {
+  "id": "tree-hello",
+  "en": "Hi! Stand back and show me the whole tree.",
+  "he": "היי! בואו נתחיל. הראו לי את כל העץ, ממרחק בטוח."
+ },
+ {
+  "id": "yard-size-walk",
+  "en": "Stand back until you see the whole tree.",
+  "he": "עמדו רחוק יותר, עד שרואים את כל העץ."
+ },
+ {
+  "id": "yard-size-say",
+  "en": "Start at the roots and tilt up slowly.",
+  "he": "התחילו מהשורשים, ועלו לאט למעלה."
+ },
+ {
+  "id": "yard-size-found",
+  "en": "Got it. About 50 feet tall.",
+  "he": "קיבלתי. גובה של בערך חמישה עשר מטרים."
+ },
+ {
+  "id": "yard-wires-walk",
+  "en": "Stay right here. Look up to the right.",
+  "he": "הישארו כאן, והסתכלו למעלה, ימינה."
+ },
+ {
+  "id": "yard-wires-say",
+  "en": "Follow the wires with your phone. Don't go closer.",
+  "he": "עקבו אחרי החוטים עם הטלפון. לא להתקרב."
+ },
+ {
+  "id": "yard-wires-found",
+  "en": "I see wires close to the branches.",
+  "he": "רואים חוטים קרוב לענפים."
+ },
+ {
+  "id": "yard-under-walk",
+  "en": "Take a few steps to your left.",
+  "he": "לכו כמה צעדים שמאלה."
+ },
+ {
+  "id": "yard-under-say",
+  "en": "Now sweep across everything under the branches.",
+  "he": "עכשיו עברו לאט על כל מה שמתחת לענפים."
+ },
+ {
+  "id": "yard-under-found",
+  "en": "The roof is partly under the tree.",
+  "he": "חלק מהגג נמצא מתחת לעץ."
+ },
+ {
+  "id": "yard-trunk-walk",
+  "en": "Stop here. I'll zoom in for you.",
+  "he": "עצרו כאן. הזום עליי."
+ },
+ {
+  "id": "yard-trunk-say",
+  "en": "Hold still on the trunk.",
+  "he": "החזיקו את הטלפון יציב, מול הגזע."
+ },
+ {
+  "id": "yard-trunk-found",
+  "en": "There's a dark hole. Dave will check it.",
+  "he": "יש כאן חור כהה. דייב יבדוק אותו."
+ },
+ {
+  "id": "yard-gate-walk",
+  "en": "Phone down, and walk toward the gate.",
+  "he": "הורידו את הטלפון, ולכו לכיוון השער."
+ },
+ {
+  "id": "yard-gate-say",
+  "en": "Show me the whole gate, side to side.",
+  "he": "הראו לי את כל השער, מצד לצד."
+ },
+ {
+  "id": "yard-gate-found",
+  "en": "About 4 and a half feet wide.",
+  "he": "רוחב של בערך מטר וארבעים."
+ },
+ {
+  "id": "yard-path-walk",
+  "en": "Last one. Walk back toward the tree.",
+  "he": "אחרון. חזרו לכיוון העץ."
+ },
+ {
+  "id": "yard-path-say",
+  "en": "Film the ground from the tree to the gate.",
+  "he": "צלמו את הקרקע, מהעץ ועד השער."
+ },
+ {
+  "id": "yard-path-found",
+  "en": "The path slopes down to the gate.",
+  "he": "השביל יורד לכיוון השער."
+ }
+]
