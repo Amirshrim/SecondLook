@@ -188,6 +188,7 @@ def describe_job(job: dict[str, Any], owner_id: str, problem: str | None = None)
     quote = storage.load_quote(job["id"]) or {}
     return {
         **job,
+        "has_quote": bool(quote),
         "customer_address": quote.get("customer_address", ""),
         "customer_phone": quote.get("customer_phone", ""),
         "problem": problem,
