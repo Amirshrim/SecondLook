@@ -148,6 +148,7 @@ async function send(method, address, body, tryAgain) {
     const answer = await response.json();
     notify();
     if (response.ok) return answer;
+    if (response.status === 404) currentQuote.forget(); // this phone doesn't have that job any more
     notify(typeof answer.detail === "string" ? answer.detail : "Check the numbers and try again.");
   } catch {
     notify("No connection. Stay on this page and try again.", { tryAgain });
@@ -314,6 +315,7 @@ async function showQuoteWindow() {
   const id = currentQuote.read();
   const isOpened = id && (await sendJob("GET", `/api/jobs/${id}`));
   if (!isOpened) showHome();
+  else if (job.actual_hours !== null) startNewQuote(); // that job is done
 }
 
 // Starts a new quote. The one before it stays in Projects.
@@ -642,6 +644,16 @@ function showQuote() {
   }
 }
 
+// Saves how the job went, and shows it with the other projects.
+async function saveResult(id, result) {
+  const finished = await send("POST", `/api/jobs/${id}/result`, result, () => saveResult(id, result));
+  if (!finished) return;
+  if (currentQuote.read() === String(id)) currentQuote.forget(); // it is done, so the next quote is a new one
+  if (await showProjects()) {
+    notify("Saved. Your next price for a job like this one learns from it.", { isGood: true });
+  }
+}
+
 // Shows everything that was saved about a project: how it went, his words and his answers.
 function showRecord() {
   const afterTheJob = (value) => (job.actual_hours === null ? "Not filled in yet" : value);
@@ -871,12 +883,10 @@ find("how-did-it-go").onclick = () => {
   openCard("result");
 };
 
-find("result-form").onsubmit = async (event) => {
+find("result-form").onsubmit = (event) => {
   event.preventDefault();
   find("result").close();
-  if (!(await sendJob("POST", `/api/jobs/${job.id}/result`, readForm(event.target)))) return;
-  if (currentQuote.read() === String(job.id)) currentQuote.forget(); // it is done, so the next quote is a new one
-  if (await showProjects()) notify("Saved. Your next price for a job like this one learns from it.", { isGood: true });
+  saveResult(job.id, readForm(event.target));
 };
 
 // Opens the page: the first time he tells us about his business and rates, after that he goes on with his quote.
