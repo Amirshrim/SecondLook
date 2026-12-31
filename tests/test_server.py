@@ -109,6 +109,12 @@ def test_his_own_rate_sets_the_price(phone):
     assert "$5,100" in quoted_oak(phone)["quote"]
 
 
+def test_sample_jobs_never_change_his_price(phone):
+    phone.put("/api/rates", json={"crew_hour": 350, "crane": 1500, "stump": 260, "haul": 200})
+    job = tap(phone, quoted_oak(phone), {"size": "30 to 60 ft"})  # the same type and height as the samples
+    assert (job["options"][0]["hours"], job["options"][0]["crew_rate"]) == (11, 350)
+
+
 def test_another_phone_cannot_open_the_job(phone):
     job = quoted_oak(phone)
     phone.cookies.clear()

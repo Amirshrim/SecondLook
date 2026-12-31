@@ -165,7 +165,9 @@ def describe_job(job: dict[str, Any], owner_id: str, problem: str | None = None)
         question = {**FACTORS[name], "number": number, "total": len(chosen)}
 
     ready = question is None and wires_are_cleared(answers, job["utility_called"])
-    past_jobs = [past for past in storage.load_jobs(owner_id) if past["actual_hours"] is not None]
+    past_jobs = [  # only his own finished jobs: the made-up samples must never change his price
+        past for past in storage.load_jobs(owner_id) if past["actual_hours"] is not None and not past["is_sample"]
+    ]
     return {
         **job,
         "problem": problem,
