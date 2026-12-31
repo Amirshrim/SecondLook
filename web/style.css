@@ -34,6 +34,10 @@ header {
   border-bottom: 2px solid var(--ink);
 }
 
+nav {
+  display: flex;
+}
+
 nav button {
   width: auto;
   min-height: 48px;

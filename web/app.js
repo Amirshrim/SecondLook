@@ -180,7 +180,6 @@ function showJob(newJob) {
   find("typed-text").value = "";
   if (job.price) return showQuote();
 
-  showHeard();
   if (job.question) showQuestion();
   else showPrice();
 
@@ -194,21 +193,20 @@ function showJob(newJob) {
 
 function showQuestion() {
   const { id, question, answers, number, total } = job.question;
-  find("question-count").textContent = total ? `Question ${number} of ${total}` : "First";
+  find("question-count").textContent = total ? `Question ${number} of ${total}` : "";
   find("question-text").textContent = question;
   find("question-answers").replaceChildren(
     ...answers.map((answer) => makeButton(answer, () => sendAnswers({ [id]: answer }))),
   );
   showExamples("answers");
+  showHeard(settings.factors.filter((factor) => factor.id in job.answers));
   showScreen("question", "speak", "heard");
 }
 
-// Lists every answer with a menu to correct it, and the words it came from.
-function showHeard() {
-  const isRelevant = (factor) =>
-    factor.id in job.answers || (job.answers.job === "Removal" && factor.id !== job.question?.id);
+// Lists these answers with a menu to correct each one, and the words it came from.
+function showHeard(factors) {
   find("heard-answers").replaceChildren(
-    ...settings.factors.filter(isRelevant).map((factor) => {
+    ...factors.map((factor) => {
       const label = make("label", factor.label);
       const menu = make("select", "");
       if (!(factor.id in job.answers)) menu.append(new Option("Not checked", ""));
@@ -231,6 +229,8 @@ function showPrice() {
   find("agree-form").elements.tree.value = job.tree;
   find("agree-form").elements.customer.value = job.customer;
   if (hasPrice) chooseOption(0);
+  // A removal also lists the checks nobody asked about, so nothing is hidden from him.
+  showHeard(settings.factors.filter((factor) => factor.id in job.answers || job.answers.job === "Removal"));
   showScreen("price", "heard");
 }
 
@@ -238,12 +238,13 @@ function showPrice() {
 function makeOption(option, index) {
   const card = makeButton("", () => chooseOption(index), "option");
   if (job.options.length > 1) card.append(make("strong", option.with_crane ? "With a crane" : "Without a crane"));
+  const rateSource = option.crew_rate === settings.rates.crew_hour ? "" : " (from your past jobs)";
   const days = option.days === 1 ? "1 day" : `${option.days} days`;
   card.append(
     make("span", dollars(option.price), "big-price"),
     make("span", `${option.hours} hours, about ${days}`),
     ...option.hour_lines.map((line) => makeLine(line.what, `${line.hours} h`)),
-    makeLine(`${option.hours} h x ${dollars(option.crew_rate)}`, dollars(option.price - option.extras_cost)),
+    makeLine(`${option.hours} h x ${dollars(option.crew_rate)}${rateSource}`, dollars(option.price - option.extras_cost)),
     ...option.extras.map((extra) => makeLine(extra.what, dollars(extra.dollars))),
     make("span", "Bring: " + option.bring.join(", "), "small"),
   );
