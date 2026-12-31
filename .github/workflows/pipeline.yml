@@ -54,7 +54,7 @@ jobs:
     # This job may read the code and use the registry, nothing else.
     permissions:
       contents: read
-      packages: read
+      packages: write
     env:
       DOMAIN: localhost
       HTTPS_PORT: 8443  # on some of GitHub's machines the usual port, 443, is already taken
@@ -76,3 +76,6 @@ jobs:
       - name: Show the server logs if something failed
         if: failure()
         run: docker compose logs
+      # If the next version fails, this is the one to go back to.
+      - name: Remember this as the last good version
+        run: docker buildx imagetools create --tag ghcr.io/amirshrim/secondlook:last-good ghcr.io/amirshrim/secondlook:$VERSION
