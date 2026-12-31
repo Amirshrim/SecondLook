@@ -45,25 +45,25 @@ He sets his crew's hourly rate once. The AI picks answers from the table, and co
 
 ## From merge to live
 
-Three real runs, in seconds. Checks and image run side by side, then the deploy.
+Three of our real runs, in seconds. Checks and image run side by side, then the deploy.
 
 | Run | Checks | Image | Deploy, dry run | Whole run |
 |---|---|---|---|---|
-| [Cold cache](https://github.com/Amirshrim/SecondLook/actions/runs/52952018815/attempts/1) | 21 | 21 | 16 | 46 |
-| [Warm](https://github.com/Amirshrim/SecondLook/actions/runs/52952264321/attempts/1) | 15 | 37 | 16 | 60 |
-| [Warm](https://github.com/Amirshrim/SecondLook/actions/runs/52952694702) | 22 | 21 | 18 | 45 |
+| [Branch, cold cache](https://github.com/Amirshrim/SecondLook/actions/runs/52952018815/attempts/1) | 21 | 21 | 16 | 46 |
+| [Branch, warm cache](https://github.com/Amirshrim/SecondLook/actions/runs/52952264321/attempts/1) | 15 | 37 | 16 | 60 |
+| [The merge to main](https://github.com/Amirshrim/SecondLook/actions/runs/52954598574), cold | 16 | 22 | 16 | 44 |
 
-Most of the time goes to building the image (9 to 27) and the type check (6 to 9). Tests take 2 to 3. Running the jobs side by side and using uv make it fast. The package cache saves almost nothing, because installing takes a second anyway.
+Most of the time goes to building the image (9 to 27) and the type check (5 to 9). Tests take 2 to 3. Running the jobs side by side and using uv make it fast. The package cache saves almost nothing, because installing takes a second anyway.
 
 | Step | Time | |
 |---|---|---|
-| CI: lint, format, types, tests | 15 to 22 s | measured |
-| Build and push the image, at the same time | 16 to 34 s | measured |
-| Deploy. No database migrations yet | 16 to 18 s | measured, dry run on GitHub's machine |
+| CI: lint, format, types, tests | 16 s | measured |
+| Build and push the image, at the same time | 22 s | measured |
+| Deploy. No database migrations yet | 16 s | measured, dry run on GitHub's machine |
 | Health check | under 1 s; about 5 s on a real server | measured; estimated |
-| Rollback: re-run the deploy job of an older run | 15 s | measured, dry run |
+| Rollback: re-run the deploy job of an older run | 15 s | measured, dry run on a branch |
 
-A real update stops the app for a few seconds (estimate). These runs were on a branch.
+From merge to a running, checked version: 44 s, as a dry run. A real update stops the app for a few seconds (estimate).
 
 ## Amir's decisions
 
