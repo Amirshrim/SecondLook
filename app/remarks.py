@@ -7,36 +7,26 @@ from typing import Any
 
 from app import storage
 from app.questions import CHECKS, MAX_CHECKS, choose_questions
-from app.understand import simplify, was_said
+from app.understand import is_similar, simplify
 
 MAX_OPEN_REMARKS = 2  # new things we ask about at one time, so it never becomes a long form
 
 
-# Checks if two texts may be about the same thing: one is inside the other.
-def is_similar(one: str, other: str) -> bool:
-    return was_said(one, other) or was_said(other, one)
-
-
 # Saves what the AI heard about his own questions, and then the new remarks.
 # "own_answers" holds a Yes or No for each of his own questions that he answered.
+# A Yes only opens the question with the hours from last time. He confirms it, so no hours are added by mistake.
 def save_heard(job_id: int, own_answers: dict[int, str], remarks: list[str]) -> None:
     on_this_job = {saved["own_question_id"]: saved for saved in storage.load_remarks(job_id)}
     for question in storage.load_own_questions(job_id):
         similar = [remark for remark in remarks if is_similar(remark, question["words"])]
         remarks = [remark for remark in remarks if remark not in similar]
-        said_the_same = simplify(question["words"]) in [simplify(remark) for remark in similar]
-        answer = own_answers.get(question["id"], "Yes" if said_the_same else None)
-
-        # Yes adds the hours from last time. If his words are only similar, the hours stay empty and he decides.
-        hours = None
-        if answer:
-            hours = question["hours"] if answer == "Yes" else 0
+        answer = own_answers.get(question["id"])
         saved = on_this_job.get(question["id"])
         if saved is None and (answer or similar):
-            storage.add_remark(job_id, question["words"], question["id"], hours)
+            storage.add_remark(job_id, question["words"], question["id"], hours=0 if answer == "No" else None)
         # Hours that are already there stay, because he may have typed them. He can change them on the screen.
-        elif saved and saved["hours"] is None and hours is not None:
-            storage.save_remark_hours(saved["id"], hours)
+        elif saved and saved["hours"] is None and answer == "No":
+            storage.save_remark_hours(saved["id"], 0)
 
     for remark in remarks:
         saved_remarks = storage.load_remarks(job_id)

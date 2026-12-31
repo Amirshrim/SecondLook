@@ -175,23 +175,26 @@ def test_mentioned_on_one_job_and_asked_on_the_next(phone):
     assert phone.post("/api/jobs", data={"text": OAK}).json()["remarks"] == []
 
 
-def test_his_own_question_said_again_is_not_a_second_question(phone, monkeypatch):
+def test_his_own_question_said_again_opens_once_and_waits_for_him(phone, monkeypatch):
     set_hours(phone, phone.post("/api/jobs", data={"text": MAPLE}).json(), 1.5)
-    same_words = phone.post("/api/jobs", data={"text": MAPLE}).json()
-    assert [remark["hours"] for remark in same_words["remarks"]] == [1.5]
+    [nest] = phone.post("/api/jobs", data={"text": MAPLE}).json()["remarks"]
+    assert (nest["hours"], nest["last_hours"]) == (None, 1.5)
 
-    question_id = same_words["remarks"][0]["own_question_id"]
-    heard = [
-        {"question": "job", "answer": "Removal", "his_words": "remove"},
-        {"question": f"own-{question_id}", "answer": "Yes", "his_words": "hornets in it"},
-        {"question": "own-99", "answer": "Yes", "his_words": "hornets in it"},  # he has no such question
-    ]
-    reading = Reading.model_validate({"tree": None, "answers": heard, "remarks": []})
-    monkeypatch.setattr(understand, "ask_model", lambda *_: reading)
-    other_words = phone.post("/api/jobs", data={"text": "Remove it, there are hornets in it."}).json()
-    assert [(remark["words"], remark["hours"]) for remark in other_words["remarks"]] == [
-        ("a wasp nest up top", 1.5)
-    ]
+    own = f"own-{nest['own_question_id']}"
+
+    def hear(answer, words):
+        heard = [
+            {"question": "job", "answer": "Removal", "his_words": "remove"},
+            {"question": own, "answer": answer, "his_words": words},
+            {"question": "own-99", "answer": "Yes", "his_words": words},  # he has no such question
+        ]
+        reading = Reading.model_validate({"tree": None, "answers": heard, "remarks": [words]})
+        monkeypatch.setattr(understand, "ask_model", lambda *_: reading)
+        job = phone.post("/api/jobs", data={"text": f"Remove it, {words}."}).json()
+        return [(remark["words"], remark["hours"]) for remark in job["remarks"]]
+
+    assert hear("Yes", "hornets up there") == [("a wasp nest up top", None)]
+    assert hear("No", "no nests this time") == [("a wasp nest up top", 0)]
 
 
 def learn_question(phone, words, hours):
