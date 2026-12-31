@@ -1,5 +1,5 @@
 # Packs the app with everything it needs, so it runs the same on every machine.
-FROM ghcr.io/astral-sh/uv:0.11-python3.12-trixie-slim
+FROM ghcr.io/astral-sh/uv:0.14-python3.12-trixie-slim
 WORKDIR /secondlook
 
 # Install the exact package versions from uv.lock, without the test tools.
