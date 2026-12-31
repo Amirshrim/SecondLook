@@ -5,7 +5,7 @@ from typing import Any
 
 from app.questions import CHECKS, FACTORS, TABLE
 
-MIN_PAST_JOBS = 3  # we learn only from at least this many similar jobs (assumption)
+JOBS_TO_TRUST = 3  # from this many similar jobs on, the price fully follows them (assumption)
 HOURS_PER_DAY = 8  # assumption
 
 
@@ -29,6 +29,7 @@ def hours_by_question(answers: dict[str, str], with_crane: bool) -> dict[str, fl
 
 
 # Learns from his past jobs of the same type and height: how far off the hours were, and his real hourly rate.
+# One job moves us a third of the way to his real numbers, two jobs two thirds, three or more all the way.
 def learn(answers: dict[str, str], crew_rate: int, past_jobs: list[dict[str, Any]]) -> tuple[float, int]:
     similar = [
         past
@@ -37,11 +38,14 @@ def learn(answers: dict[str, str], crew_rate: int, past_jobs: list[dict[str, Any
         and past["answers"].get("size") == answers.get("size")
         and past["right_price"] > past["extras_cost"]  # otherwise nothing was left to pay the crew
     ]
-    if len(similar) < MIN_PAST_JOBS:
+    if not similar:
         return 1, crew_rate
     hours_ratios = [past["actual_hours"] / past["hours_before_learning"] for past in similar]
     hourly_rates = [(past["right_price"] - past["extras_cost"]) / past["actual_hours"] for past in similar]
-    return sum(hours_ratios) / len(similar), round(sum(hourly_rates) / len(similar))
+    trust = min(len(similar) / JOBS_TO_TRUST, 1)
+    real_ratio = sum(hours_ratios) / len(similar)
+    real_rate = sum(hourly_rates) / len(similar)
+    return 1 + (real_ratio - 1) * trust, round(crew_rate + (real_rate - crew_rate) * trust)
 
 
 # Lists the equipment, without anything that another answer rules out.
@@ -59,13 +63,19 @@ def what_to_bring(answers: dict[str, str], with_crane: bool) -> list[str]:
 
 
 # Calculates one full estimate, with or without a crane.
+# "remark_hours" is what he added himself for things that are not in the decision table.
 def estimate(
-    answers: dict[str, str], rates: dict[str, int], past_jobs: list[dict[str, Any]], with_crane: bool
+    answers: dict[str, str],
+    rates: dict[str, int],
+    past_jobs: list[dict[str, Any]],
+    with_crane: bool,
+    remark_hours: float = 0,
 ) -> dict[str, Any]:
     hours_by = hours_by_question(answers, with_crane)
-    hours_before_learning = sum(hours_by.values())
+    table_hours = sum(hours_by.values())
+    hours_before_learning = table_hours + remark_hours
     hours_ratio, crew_rate = learn(answers, rates["crew_hour"], past_jobs)
-    hours = round(hours_before_learning * hours_ratio, 1)
+    hours = round(table_hours * hours_ratio + remark_hours, 1)  # his own number stays as he gave it
     if hours != hours_before_learning:
         hours_by["past_jobs"] = round(hours - hours_before_learning, 1)
 
@@ -95,7 +105,7 @@ def wires_are_cleared(answers: dict[str, str], utility_called: bool) -> bool:
 
 # Gives the estimates he can choose from. Unless he ruled out a crane, a removal gets both prices.
 def price_options(
-    answers: dict[str, str], rates: dict[str, int], past_jobs: list[dict[str, Any]]
+    answers: dict[str, str], rates: dict[str, int], past_jobs: list[dict[str, Any]], remark_hours: float = 0
 ) -> list[dict[str, Any]]:
     if answers["job"] == "Trim" or answers.get("crane") == "No":
         choices = [False]
@@ -103,4 +113,4 @@ def price_options(
         choices = [True, False]
     else:
         choices = [False, True]
-    return [estimate(answers, rates, past_jobs, with_crane) for with_crane in choices]
+    return [estimate(answers, rates, past_jobs, with_crane, remark_hours) for with_crane in choices]

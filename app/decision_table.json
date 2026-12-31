@@ -34,6 +34,7 @@
     {
       "id": "under", "label": "Under it", "group": "Around it", "step": "check", "on_a_trim": "only if he says it",
       "question": "Is anything under it, like a house, a pool or a fence?",
+      "heard_if": "Anything the tree could hit counts, also when he says it leans toward the house or stands over a pool.",
       "answers": ["Nothing", "House, pool or fence", "Not sure"],
       "warn": {
         "House, pool or fence": "Plan how each piece comes down.",

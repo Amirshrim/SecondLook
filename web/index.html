@@ -203,6 +203,20 @@
       <button class="plain" data-type>Type instead</button>
     </dialog>
 
+    <!-- Something that is not in our questions, such as a wasp nest. He mentioned it now or on an earlier job -->
+    <dialog id="remark" aria-labelledby="remark-words">
+      <button class="close" data-close aria-label="Close">×</button>
+      <p id="remark-source"></p>
+      <h1 id="remark-words"></h1>
+      <form id="remark-form">
+        <label for="hours" id="remark-question"></label>
+        <input id="hours" name="hours" type="number" class="big" min="0.5" max="100" step="0.5" data-step="0.5" inputmode="decimal" required />
+        <button class="main">Add it to the price</button>
+        <button id="skip-remark" type="button" class="plain">Nothing to add</button>
+        <button id="remove-remark" type="button" class="plain">Don't ask me this again</button>
+      </form>
+    </dialog>
+
     <!-- Step 3: he decides the price -->
     <dialog id="agree" aria-labelledby="agree-title">
       <button class="close" data-close aria-label="Close">×</button>

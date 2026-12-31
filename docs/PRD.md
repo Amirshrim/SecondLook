@@ -33,7 +33,7 @@ T1 is the solo owner in Ohio, T2 the owner of an 8-person company in North Carol
 | Must have | Evidence |
 |---|---|
 | **1. Record the job by voice, or type it.** Big buttons, no sign-up | "Big buttons. I'm not typing paragraphs." (T1 08:23). Voice, no sign-up: *assumption* |
-| **2. Ask up to five follow-up questions, answered by voice or a tap:** tree size, wires, what's under it, crane, drag, access, rot | T1's list (07:50), plus wires (T1 08:49); "Five questions" (T2 06:39). Size, order and skipping: *assumption* |
+| **2. Ask up to five follow-up questions, answered by voice or a tap:** tree size, wires, what's under it, crane, drag, access, rot | T1's list (07:50), plus wires (T1 08:49); "Five questions" (T2 06:39). Size, order, skipping and his own questions: *assumption* |
 | **3. Give a price, the hours and what to bring** from the answers, his own hourly rate and past jobs. He agrees or changes it | T2 wants "crew-hours, equipment" when bidding (06:39). Suggesting a price, and the hours: *assumption* |
 | **4. A PDF quote in his business's name:** stump and hauling in or out, tax, terms. Removals add "price assumes sound wood" | "I thought that included the stump" (T1 05:23); the cavity (T1 02:56). Sound-wood line, PDF, tax and terms: *assumption* |
 | **5. A log that fills itself and learns.** After the job he enters the hours and the right price | "what it actually took, so we learn" (T2 06:39). How it learns: *assumption* |
@@ -49,13 +49,13 @@ T1 is the solo owner in Ohio, T2 the owner of an 8-person company in North Carol
 
 1. The first time only, he sets up his business: name, phone, logo, sales tax, usual terms, how long a quote is good for, and his crew's hourly rate. He can change it later. No sign-up; a cookie recognizes his phone.
 2. He records the job with one big button: "Red oak, back yard, leans a little toward the house. Gate's 42, we'll drag it."
-3. AI turns the recording into fixed fields. Code drops any answer that is not on the list. He sees what was understood and corrects it.
+3. AI turns the recording into fixed fields. Code drops any answer not on the list. He sees what was understood and fixes it.
 4. The decision table asks what he left out. For the oak: size, wires, crane, drag, access. "We'll drag it" doesn't say how far. "The customer doesn't want a crane" doesn't close the crane question (T2 01:36). A trim gets only size and wires.
-5. He answers by voice, or taps yes, no or a listed answer. Two more ask if the stump and hauling are included.
-6. He gets a price, the hours, and what to bring, such as a ladder, a mini loader or a crane. The tree's size sets the starting hours, each risky answer adds more, and code multiplies by his crew rate. He sees every line. Unless he rules out a crane, he sees the price both ways. There is no price until he says there are no wires, or that he called the utility.
-7. He agrees or changes the number and adds the customer's name. The app makes a PDF quote in his business's name, with items, tax, total and terms, and he sends it from his phone. A crane is listed without its cost, because one homeowner wanted it dropped to save money (T2 01:36). The job saves itself to the log.
+5. He answers by voice, or taps yes, no or a listed answer. Two more ask if the stump and hauling are included. If he mentions something the table lacks, such as a wasp nest, he says how many hours it adds, and next time the app asks about it.
+6. Once he says there are no wires, or that he called the utility, he sees a price, the hours and what to bring, such as a ladder or a crane. They change with every answer. The tree's size sets the starting hours, each risky or missing answer can add more, and code multiplies by his crew rate. Unless he rules out a crane, he sees the price both ways.
+7. After the last question, he agrees or changes the number and adds the customer's name. The app makes a PDF quote in his business's name, with items, tax, total and terms, and he sends it from his phone. A crane is listed without its cost, because one homeowner wanted it dropped to save money (T2 01:36). The job is saved under Projects.
 8. After the job, he enters how many hours it took and what the right price was (one tap if it was right).
-9. The product learns from that. If his past jobs of the same type and size ran 20% over, the next one gets 20% more hours. It needs at least three such jobs, and he sees that line too. The prices he says were right also correct his crew rate.
+9. The product learns from that. If past jobs of the same type and size ran 20% over, the next one gets about 7% more hours after one job, 13% after two and 20% after three. He sees that line. The right prices correct his rate the same way.
 
 **The oak as an example.** A tree of 60 to 80 feet starts at 8 hours. The house and the long sloped drag add 6. That is 14 hours. With hauling, it costs $3,560 at our starting rate of $240 an hour, and $5,100 at about $350, the rate behind his own $2,800 bid for one day. He later said it was a $4,500 job (T1 03:44). So his own rate matters. He never said how tall it was, and we set the hours after reading his story, so this shows how it works and proves nothing yet.
 
@@ -72,6 +72,6 @@ T1 is the solo owner in Ohio, T2 the owner of an 8-person company in North Carol
 ## 6. How we would know it works
 
 - Result: the share of removals over $3,000 that take longer than quoted. The closest starting point is T2's three in ten that lost money (01:36).
-- Use: the share of quotes where the questions came before the price, in under two minutes (T2 07:29). We have not tested that time.
+- Use: the share of quotes where the questions came before the price, in under two minutes (T2 07:29). Untested.
 
 **Main risk: he fills it in after giving the price,** "which defeats the point" (T2 07:29). T2's paper truck checklist lasted two weeks: "Nobody checks it, so nobody does it." (04:31). We expect him to open it because it gives him a number and writes the quote *(assumption)*. A second risk is a wrong number. That is why he sees the calculation, can change the rates, and always has the last word.

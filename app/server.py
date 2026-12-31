@@ -13,10 +13,10 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import storage
+from app import remarks, storage
 from app.pdf import clean_logo, draw_quote
 from app.price import price_options, wires_are_cleared
-from app.questions import FACTORS, TABLE, choose_questions, keep_valid, next_question, warnings
+from app.questions import FACTORS, TABLE, keep_valid, next_question, warnings
 from app.quote import quote_sections, wood_note, write_message
 from app.understand import SAVED_RESPONSES, AIFailed, has_key, transcribe, understand
 
@@ -58,6 +58,9 @@ class Business(BaseModel):
 class TappedAnswers(BaseModel):
     answers: dict[str, str] = {}
     utility_called: bool | None = None
+    remark_hours: dict[
+        int, Annotated[float, Field(ge=0, le=100, multiple_of=0.5)]
+    ] = {}  # remark id -> hours it adds
 
 
 class AgreedPrice(BaseModel):
@@ -124,7 +127,7 @@ def save_answers(job: dict[str, Any], new_answers: dict[str, str], new_words: di
     answers = keep_valid({**job["answers"], **new_answers})
     chosen = job["chosen_questions"]
     if "job" in answers and answers["job"] != job["answers"].get("job"):
-        chosen = choose_questions(answers)
+        chosen = remarks.choose_all_questions(job, answers)
     old_words = {name: words for name, words in job["heard_words"].items() if name not in new_answers}
     job.update(answers=answers, chosen_questions=chosen, heard_words={**old_words, **new_words}, price=None)
     columns = ("answers", "chosen_questions", "heard_words", "price")
@@ -144,12 +147,17 @@ def read_recordings(job: dict[str, Any]) -> str | None:
             if text is None:
                 text = transcribe(recording["audio"], recording["file_name"])
                 storage.save_transcript(recording["id"], text)
-            tree, heard, words = understand(text, recording["question"])
-            heard = {name: answer for name, answer in heard.items() if not was_tapped(job, name)}
-            save_answers(job, heard, {name: words[name] for name in heard})
-            if tree:
-                job["tree"] = tree
-                storage.update_job(job["id"], tree=tree)
+            if not text:  # only noise, so there is nothing for the AI to read
+                storage.mark_as_read(recording["id"])
+                continue
+            heard = understand(text, recording["question"], storage.load_own_questions(job["id"]))
+            # First his own questions, so save_answers doesn't choose one that he just answered.
+            remarks.save_heard(job["id"], heard.own_answers, heard.remarks)
+            answers = {name: answer for name, answer in heard.answers.items() if not was_tapped(job, name)}
+            save_answers(job, answers, {name: heard.his_words[name] for name in answers})
+            if heard.tree:
+                job["tree"] = heard.tree
+                storage.update_job(job["id"], tree=heard.tree)
             storage.mark_as_read(recording["id"])
     except AIFailed as failure:
         return f"{failure} What you said is saved."
@@ -187,6 +195,8 @@ def describe_job(job: dict[str, Any], owner_id: str, problem: str | None = None)
     # Only his own finished jobs count. The made-up samples must never change his price.
     own_jobs = [saved for saved in storage.load_jobs(owner_id) if not saved["is_sample"]]
     past_jobs = [saved for saved in own_jobs if saved["actual_hours"] is not None]
+    mentioned = storage.load_remarks(job["id"])
+    remark_hours = sum(remark["hours"] or 0 for remark in mentioned)
     quote = storage.load_quote(job["id"]) or {}
     return {
         **job,
@@ -197,9 +207,10 @@ def describe_job(job: dict[str, Any], owner_id: str, problem: str | None = None)
         "has_unread": bool(storage.load_unread_recordings(job["id"])),
         "said": storage.load_words(job["id"]),
         "question": question,
+        "remarks": mentioned,
         "warnings": warnings(answers, job["utility_called"]),
         "wires_cleared": wires_cleared,
-        "options": price_options(answers, rates_of(owner_id), past_jobs) if can_price else [],
+        "options": price_options(answers, rates_of(owner_id), past_jobs, remark_hours) if can_price else [],
     }
 
 
@@ -269,7 +280,11 @@ def create_job(
     owner_id: Owner, text: Annotated[str, Form()] = "", audio: UploadFile | None = None
 ) -> dict[str, Any]:
     job = current_job(owner_id, storage.add_job(owner_id))
-    return describe_job(job, owner_id, add_words(job, text, audio, question=None))
+    problem = add_words(job, text, audio, question=None)
+    if not problem and not storage.load_words(job["id"]):  # only noise, so there is no job to keep
+        storage.remove_empty_job(job["id"])
+        raise HTTPException(422, "I didn't hear any words. Try again, or type it.")
+    return describe_job(job, owner_id, problem)
 
 
 @app.get("/api/jobs/{job_id}")
@@ -289,13 +304,24 @@ def answer_by_voice(
     return describe_job(job, owner_id, add_words(job, text, audio, question))
 
 
-# Step 2, by tapping. Also used to correct an answer, or to say the utility was called.
+# Step 2, by tapping. Also used to correct an answer, to say the utility was called,
+# or to say how many hours a remark adds.
 @app.put("/api/jobs/{job_id}/answers")
 def answer_by_tapping(owner_id: Owner, job: Job, tapped: TappedAnswers) -> dict[str, Any]:
     save_answers(job, tapped.answers, {})
     if tapped.utility_called is not None:
         job["utility_called"] = tapped.utility_called
         storage.update_job(job["id"], utility_called=tapped.utility_called)
+    for remark_id, hours in tapped.remark_hours.items():
+        remarks.save_hours(job["id"], remark_id, hours)
+    return describe_job(job, owner_id)
+
+
+# Takes something he mentioned off this job, and stops asking about it on the next ones.
+@app.delete("/api/jobs/{job_id}/remarks/{remark_id}")
+def remove_remark(owner_id: Owner, job: Job, remark_id: int) -> dict[str, Any]:
+    save_answers(job, {}, {})  # the price may change, so the job becomes a draft again
+    storage.remove_remark(job["id"], remark_id)
     return describe_job(job, owner_id)
 
 
@@ -315,7 +341,8 @@ def agree_on_price(owner_id: Owner, job: Job, agreed: AgreedPrice) -> dict[str, 
     described = describe_job(job, owner_id)
     options = described["options"]
     option = next((option for option in options if option["with_crane"] == agreed.with_crane), None)
-    if option is None or described["question"]:
+    has_open_remark = any(remark["hours"] is None for remark in described["remarks"])
+    if option is None or described["question"] or has_open_remark:
         raise HTTPException(409, "Answer the questions first, then agree to a price.")
     old_quote = storage.load_quote(job["id"])
     number = old_quote["number"] if old_quote else storage.next_quote_number(owner_id)

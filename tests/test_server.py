@@ -6,10 +6,11 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app import server, storage, understand
+from app import remarks, server, storage, understand
+from app.questions import CHECKS
 from app.understand import SAVED_RESPONSES, AIFailed, Reading
 
-OAK, PINE, OAK_ANSWERS, PINE_ANSWERS = [saved["text"] for saved in SAVED_RESPONSES]
+OAK, PINE, MAPLE, OAK_ANSWERS, PINE_ANSWERS = [saved["text"] for saved in SAVED_RESPONSES]
 
 
 BUSINESS = {
@@ -123,6 +124,135 @@ def test_pine_shows_the_price_with_and_without_a_crane(phone):
     ]
 
 
+def test_something_outside_the_table_adds_only_the_hours_he_gives(phone):
+    job = phone.post("/api/jobs", data={"text": MAPLE}).json()
+    job = tap(phone, job, {"trunk": "None seen", "stump": "No", "haul": "No"})
+    [nest] = job["remarks"]
+    assert (nest["words"], nest["hours"]) == ("wasp nest up top", None)
+    hours_without_it = job["options"][0]["hours"]
+    assert job["question"] is None and agree(phone, job, 1200).status_code == 409  # he didn't say yet
+
+    address = f"/api/jobs/{job['id']}/answers"
+    for refused in (-1, 0.25):
+        assert phone.put(address, json={"remark_hours": {nest["id"]: refused}}).status_code == 422
+    skipped = phone.put(address, json={"remark_hours": {nest["id"]: 0}}).json()
+    assert skipped["options"][0]["hours"] == hours_without_it
+    job = phone.put(address, json={"remark_hours": {nest["id"]: 1.5}}).json()
+    assert job["options"][0]["hours"] == hours_without_it + 1.5
+    agreed = agree(phone, job, job["options"][0]["price"]).json()
+    assert agreed["hours"] == hours_without_it + 1.5 and "wasp" not in agreed["quote"]
+
+
+def set_hours(phone, job, hours):
+    body = {"remark_hours": {job["remarks"][0]["id"]: hours}}
+    return phone.put(f"/api/jobs/{job['id']}/answers", json=body).json()
+
+
+# He mentions a wasp nest on one job. On the next one, where he forgets it, the app asks.
+def test_mentioned_on_one_job_and_asked_on_the_next(phone):
+    set_hours(phone, phone.post("/api/jobs", data={"text": MAPLE}).json(), 1.5)
+
+    job = phone.post("/api/jobs", data={"text": OAK}).json()
+    [nest] = job["remarks"]
+    assert (nest["words"], nest["hours"], nest["last_hours"]) == ("wasp nest up top", None, 1.5)
+    assert job["chosen_questions"] == [
+        "size",
+        "wires",
+        "crane",
+        "drag",
+        "stump",
+        "haul",
+    ]  # five with the nest
+
+    set_hours(phone, job, 3)
+    next_job = phone.post("/api/jobs", data={"text": OAK}).json()
+    assert next_job["remarks"][0]["last_hours"] == 3  # it remembers his last number
+
+    phone.delete(f"/api/jobs/{next_job['id']}/remarks/{next_job['remarks'][0]['id']}")
+    assert phone.post("/api/jobs", data={"text": OAK}).json()["remarks"] == []
+
+    phone.cookies.clear()  # another owner never sees his questions
+    assert phone.post("/api/jobs", data={"text": OAK}).json()["remarks"] == []
+
+
+def test_his_own_question_said_again_opens_once_and_waits_for_him(phone, monkeypatch):
+    set_hours(phone, phone.post("/api/jobs", data={"text": MAPLE}).json(), 1.5)
+    [nest] = phone.post("/api/jobs", data={"text": MAPLE}).json()["remarks"]
+    assert (nest["hours"], nest["last_hours"]) == (None, 1.5)
+
+    own = f"own-{nest['own_question_id']}"
+
+    def hear(answer, words):
+        heard = [
+            {"question": "job", "answer": "Removal", "his_words": "remove"},
+            {"question": own, "answer": answer, "his_words": words},
+            {"question": "own-99", "answer": "Yes", "his_words": words},  # he has no such question
+        ]
+        reading = Reading.model_validate({"tree": None, "answers": heard, "remarks": [words]})
+        monkeypatch.setattr(understand, "ask_model", lambda *_: reading)
+        job = phone.post("/api/jobs", data={"text": f"Remove it, {words}."}).json()
+        return [(remark["words"], remark["hours"]) for remark in job["remarks"]]
+
+    assert hear("Yes", "hornets up there") == [("wasp nest up top", None)]
+    assert hear("No", "no nests this time") == [("wasp nest up top", 0)]
+
+
+def learn_question(phone, words, hours):
+    job = phone.post("/api/jobs", data={"text": PINE}).json()
+    storage.add_remark(job["id"], words)
+    [remark] = [saved for saved in storage.load_remarks(job["id"]) if saved["words"] == words]
+    phone.put(f"/api/jobs/{job['id']}/answers", json={"remark_hours": {remark["id"]: hours}})
+
+
+def test_his_own_questions_never_push_out_the_drag(phone):
+    learn_question(phone, "a wasp nest", 1)
+    learn_question(phone, "a parked boat", 2)
+    job = phone.post("/api/jobs", data={"text": OAK}).json()
+    assert "drag" in job["chosen_questions"] and len(job["remarks"]) == 1
+
+
+def test_the_same_words_on_two_open_jobs_become_one_question(phone):
+    drafts = [phone.post("/api/jobs", data={"text": MAPLE}).json() for _ in range(2)]
+    for draft in drafts:
+        set_hours(phone, draft, 1.5)
+    assert len(phone.post("/api/jobs", data={"text": OAK}).json()["remarks"]) == 1
+    assert len(storage.load_own_questions(drafts[0]["id"])) == 1
+
+
+def test_a_trim_and_back_never_asks_more_than_five_checks(phone):
+    learn_question(phone, "a wasp nest", 1)
+    learn_question(phone, "a parked boat", 2)
+    job = phone.post("/api/jobs", data={"text": OAK}).json()
+    job = tap(phone, job, {"size": "60 to 80 ft", "wires": "None", "crane": "No", "drag": "Short and flat"})
+    job = set_hours(phone, job, 0)
+    tap(phone, job, {"job": "Trim"})
+    job = tap(phone, job, {"job": "Removal"})
+    checks = [name for name in job["chosen_questions"] if name in CHECKS]
+    assert len(checks) + len(job["remarks"]) == 5
+    assert job["question"]["id"] == "crane"  # a trim has no crane, so that answer is gone
+
+
+def test_similar_words_only_open_the_question(phone):
+    learn_question(phone, "a fence", 3)
+    job = phone.post("/api/jobs", data={"text": PINE}).json()
+    storage.remove_unanswered_own_questions(job["id"])
+    remarks.save_heard(job["id"], {}, ["nails from a fence in the trunk"])
+    [fence] = storage.load_remarks(job["id"])
+    assert (fence["words"], fence["hours"], fence["last_hours"]) == ("a fence", None, 3)
+
+
+def test_an_item_that_adds_nothing_is_not_asked_again(phone):
+    set_hours(phone, phone.post("/api/jobs", data={"text": MAPLE}).json(), 0)
+    assert phone.post("/api/jobs", data={"text": OAK}).json()["remarks"] == []
+
+
+def test_the_same_remark_is_kept_once_and_only_two_are_asked(phone):
+    job_id = phone.post("/api/jobs", data={"text": MAPLE}).json()["id"]
+    remarks.save_heard(job_id, {}, ["wasp nest", "old tree house", "a parked boat"])
+    words = [remark["words"] for remark in storage.load_remarks(job_id)]
+    assert words == ["wasp nest up top", "old tree house"]
+
+
 def test_changing_an_answer_cancels_the_agreed_price(phone):
     job = tap(phone, quoted_oak(phone), {"drag": "Short and flat"})
     assert job["price"] is None and job["options"][0]["hours"] == 12
@@ -176,16 +306,28 @@ def test_a_recording_without_a_key_is_kept(phone):
     assert "saved" in job["problem"] and job["has_unread"]
 
 
+def test_a_recording_of_only_noise_makes_no_job(phone, monkeypatch):
+    monkeypatch.setattr(server, "transcribe", lambda *_: "")
+    wind = {"audio": ("recording.webm", b"wind")}
+    answer = phone.post("/api/jobs", files=wind)
+    assert answer.status_code == 422 and "didn't hear any words" in answer.json()["detail"]
+    assert len(phone.get("/api/jobs").json()) == 3  # only the samples
+
+    job = phone.post("/api/jobs", data={"text": OAK}).json()
+    after_noise = phone.post(f"/api/jobs/{job['id']}/words", files=wind).json()
+    assert (after_noise["answers"], after_noise["said"]) == (job["answers"], [OAK])
+
+
 def test_answers_the_ai_made_up_are_dropped(monkeypatch):
     made_up = [
         {"question": "wires", "answer": "None", "his_words": "no wires at all"},  # he never said it
         {"question": "size", "answer": "70 feet", "his_words": "seventy feet"},  # not on the list
         {"question": "job", "answer": "Removal", "his_words": "Take down"},
     ]
-    reading = Reading.model_validate({"tree": "white oak", "answers": made_up})
+    reading = Reading.model_validate({"tree": "white oak", "answers": made_up, "remarks": ["a beehive"]})
     monkeypatch.setattr(understand, "ask_model", lambda *_: reading)
-    result = understand.understand("Take down an oak, seventy feet.", None)
-    assert result == ("", {"job": "Removal"}, {"job": "Take down"})
+    result = understand.understand("Take down an oak, seventy feet.", None, [])
+    assert result == ("", {"job": "Removal"}, {"job": "Take down"}, {}, [])
 
 
 def test_bad_input_is_refused(phone):

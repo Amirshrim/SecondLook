@@ -120,6 +120,13 @@ def add_job(owner_id: str) -> int:
     return job_id
 
 
+# Deletes a job that never got any words.
+def remove_empty_job(job_id: int) -> None:
+    with open_database() as database:
+        database.execute("DELETE FROM recordings WHERE job_id = ?", (job_id,))
+        database.execute("DELETE FROM jobs WHERE id = ?", (job_id,))
+
+
 # Loads one job. It must belong to this owner, so nobody can open another owner's job by guessing its number.
 def load_job(owner_id: str, job_id: int) -> dict[str, Any] | None:
     with open_database() as database:
@@ -169,9 +176,89 @@ def load_unread_recordings(job_id: int) -> list[dict[str, Any]]:
 def load_words(job_id: int) -> list[str]:
     with open_database() as database:
         rows = database.execute(
-            "SELECT text FROM recordings WHERE job_id = ? AND text IS NOT NULL ORDER BY id", (job_id,)
+            "SELECT text FROM recordings WHERE job_id = ? AND text != '' ORDER BY id", (job_id,)
         )
         return [row["text"] for row in rows]
+
+
+# Adds something that is not in the decision table to a job: a new remark, or one of his own questions.
+def add_remark(
+    job_id: int,
+    words: str,
+    own_question_id: int | None = None,
+    hours: float | None = None,
+    is_asked: bool = False,
+) -> None:
+    with open_database() as database:
+        database.execute(
+            "INSERT INTO remarks (job_id, words, own_question_id, hours, is_asked) VALUES (?, ?, ?, ?, ?)",
+            (job_id, words, own_question_id, hours, is_asked),
+        )
+
+
+# Loads the remarks of a job, oldest first. "last_hours" is what he added last time, or None for a new remark.
+def load_remarks(job_id: int) -> list[dict[str, Any]]:
+    with open_database() as database:
+        rows = database.execute(
+            "SELECT remarks.*, own_questions.hours AS last_hours FROM remarks "
+            "LEFT JOIN own_questions ON own_questions.id = own_question_id WHERE job_id = ? ORDER BY remarks.id",
+            (job_id,),
+        )
+        return [dict(row) for row in rows]
+
+
+def save_remark_hours(remark_id: int, hours: float) -> None:
+    with open_database() as database:
+        database.execute("UPDATE remarks SET hours = ? WHERE id = ?", (hours, remark_id))
+
+
+# Takes a remark off the job. If it is one of his own questions, the next jobs don't ask it either.
+def remove_remark(job_id: int, remark_id: int) -> None:
+    remark = (remark_id, job_id)
+    with open_database() as database:
+        database.execute(
+            "UPDATE own_questions SET is_removed = 1 "
+            "WHERE id = (SELECT own_question_id FROM remarks WHERE id = ? AND job_id = ?)",
+            remark,
+        )
+        database.execute("DELETE FROM remarks WHERE id = ? AND job_id = ?", remark)
+
+
+def remove_unanswered_own_questions(job_id: int) -> None:
+    with open_database() as database:
+        database.execute("DELETE FROM remarks WHERE job_id = ? AND is_asked AND hours IS NULL", (job_id,))
+
+
+# Loads the own questions of the owner of this job, newest first.
+def load_own_questions(job_id: int) -> list[dict[str, Any]]:
+    with open_database() as database:
+        rows = database.execute(
+            "SELECT id, words, hours FROM own_questions "
+            "WHERE owner_id = (SELECT owner_id FROM jobs WHERE id = ?) AND NOT is_removed ORDER BY id DESC",
+            (job_id,),
+        )
+        return [dict(row) for row in rows]
+
+
+# Connects a remark to one of his own questions.
+def link_remark(remark_id: int, question_id: int) -> None:
+    with open_database() as database:
+        database.execute("UPDATE remarks SET own_question_id = ? WHERE id = ?", (question_id, remark_id))
+
+
+# Turns a remark into a question that his next jobs will ask.
+def add_own_question(job_id: int, remark_id: int, words: str, hours: float) -> None:
+    with open_database() as database:
+        question_id = database.execute(
+            "INSERT INTO own_questions (owner_id, words, hours) SELECT owner_id, ?, ? FROM jobs WHERE id = ?",
+            (words, hours, job_id),
+        ).lastrowid
+        database.execute("UPDATE remarks SET own_question_id = ? WHERE id = ?", (question_id, remark_id))
+
+
+def update_own_question(question_id: int, hours: float) -> None:
+    with open_database() as database:
+        database.execute("UPDATE own_questions SET hours = ? WHERE id = ?", (hours, question_id))
 
 
 # Keeps the text of a recording and deletes the sound, which is no longer needed.

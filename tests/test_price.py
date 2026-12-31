@@ -1,3 +1,5 @@
+import pytest
+
 from app.price import estimate, learn, price_options, wires_are_cleared
 from app.questions import CHECKS, TABLE
 
@@ -52,6 +54,11 @@ def test_rotten_tree_gets_a_lift_only_where_it_fits():
     assert people_only["bring"] == ["One more ground worker"]
 
 
+def test_learning_does_not_change_the_hours_he_added():
+    result = estimate(EASY, RATES, past_jobs(3), with_crane=False, remark_hours=2)
+    assert (result["hours"], result["hours_before_learning"]) == (8 * 1.5 + 2, 10)
+
+
 def test_the_lines_add_up_to_the_price():
     result = estimate(OAK, RATES, past_jobs(3), with_crane=True)
     assert round(sum(result["hours_by_question"].values()), 1) == result["hours"]
@@ -74,9 +81,13 @@ def test_wires_block_the_price_until_the_utility_is_called():
     assert wires_are_cleared({"wires": "Near or touching"}, utility_called=True)
 
 
-def test_learns_from_three_similar_jobs():
+def test_learns_a_third_more_from_each_of_the_first_three_similar_jobs():
+    # His jobs took 1.5 times the hours, at $120 an hour instead of $240.
+    assert learn(EASY, 240, []) == (1, 240)
+    assert learn(EASY, 240, past_jobs(1)) == (pytest.approx(1 + 0.5 / 3), 200)
+    assert learn(EASY, 240, past_jobs(2)) == (pytest.approx(1 + 1 / 3), 160)
     assert learn(EASY, 240, past_jobs(3)) == (1.5, 120)
-    assert learn(EASY, 240, past_jobs(2)) == (1, 240)
+    assert learn(EASY, 240, past_jobs(4)) == (1.5, 120)
     assert learn(EASY, 240, past_jobs(3, size="Up to 30 ft")) == (1, 240)
     too_cheap = [{**past, "right_price": 100} for past in past_jobs(3)]  # less than its extras of $200
     assert learn(EASY, 240, too_cheap) == (1, 240)

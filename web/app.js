@@ -14,6 +14,7 @@ let nextQuestionTimer; // opens the next question after a short pause
 let quoteFile; // the PDF of the quote on the screen, ready to send
 
 const find = (id) => document.getElementById(id);
+const hoursText = (hours) => (hours === 1 ? "1 hour" : `${hours} hours`);
 const dollars = (amount) => "$" + amount.toLocaleString("en-US");
 const wait = (milliseconds) => new Promise((done) => setTimeout(done, milliseconds));
 
@@ -208,10 +209,27 @@ async function sendAnswer(id, answer) {
   const wasOpen = !(id in job.answers) || wiresStopUs(); // clearing the wires goes on to the next question too
   if (id === "crane") withCrane = undefined; // a new answer about the crane, so the server's first price counts
   if (!(await sendJob("PUT", `/api/jobs/${job.id}/answers`, { answers: { [id]: answer } }))) return;
+  showChangedRow(id);
+  if (wasOpen) askNextSoon();
+}
+
+// Sends how many hours a remark adds. A remark is something he mentioned that is not in our
+// questions, on this job or on an earlier one.
+async function sendRemarkHours(remark, hours) {
+  const body = { remark_hours: { [remark.id]: hours } };
+  if (!(await sendJob("PUT", `/api/jobs/${job.id}/answers`, body))) return;
+  showChangedRow("remark-" + remark.id);
+  if (hours && remark.last_hours === null) {
+    notify("Added to your questions. I'll ask about it on your next jobs.", { isGood: true });
+  }
+  if (remark.hours === null) askNextSoon();
+}
+
+// Scrolls to the row that just changed and lights it up.
+function showChangedRow(id) {
   const row = find("row-" + id);
   row?.classList.add("changed");
   row?.scrollIntoView({ block: "center", behavior: "smooth" });
-  if (wasOpen) askNextSoon();
 }
 
 // --- Recording ---
@@ -327,16 +345,17 @@ function showJob(newJob) {
   currentQuote.save(job.id);
   const option = chosenOption();
   const open = job.chosen_questions.filter((id) => !(id in job.answers));
+  const leftToAnswer = open.length + job.remarks.filter((remark) => remark.hours === null).length;
   const action = job.answers.job === "Trim" ? "Trim" : "Remove";
   find("job-name").textContent = `${job.answers.job ? action : "Look at"} the ${job.tree || "tree"}`;
   find("job-trunk").replaceChildren(makeTrunk(job.question ? 7 - Math.min(open.length || 7, 7) : 7));
-  showLivePrice(option, open.length);
+  showLivePrice(option, leftToAnswer);
   showSaid(find("said"));
   showCraneChoice();
   showRows(option);
   find("bring").replaceChildren(...(option?.bring ?? []).map((item) => make("li", item)));
   find("bring").previousElementSibling.hidden = !option?.bring.length; // the title
-  showNextStep(option, open.length);
+  showNextStep(option, leftToAnswer);
   showScreen("job");
 
   if (job.has_unread) {
@@ -352,7 +371,7 @@ const chosenOption = () => job.options.find((option) => option.with_crane === wi
 const wiresStopUs = () => "wires" in job.answers && !job.wires_cleared;
 
 // Shows the price at the top. It counts to the new number, so he sees what his answer changed.
-function showLivePrice(option, openQuestions) {
+function showLivePrice(option, leftToAnswer) {
   const place = find("live-price");
   place.className = option ? "" : "no-price";
   if (!option) {
@@ -370,8 +389,8 @@ function showLivePrice(option, openQuestions) {
   }
   const rateSource = option.crew_rate === settings.rates.crew_hour ? "" : " (from your past jobs)";
   const days = option.days === 1 ? "1 day" : `${option.days} days`;
-  find("price-status").textContent = openQuestions
-    ? `So far, still changing. ${openQuestions} to answer.`
+  find("price-status").textContent = leftToAnswer
+    ? `So far, still changing. ${leftToAnswer} to answer.`
     : `${option.hours} hours, about ${days}, at ${dollars(option.crew_rate)} an hour${rateSource}`;
   countTo(place, option.price);
 }
@@ -390,12 +409,12 @@ function countTo(place, price) {
   step(started + (matchMedia("(prefers-reduced-motion: reduce)").matches ? 500 : 0));
 }
 
-// Shows what he said, with the words that became answers marked.
+// Shows what he said, with the words that became answers or remarks marked.
 function showSaid(place) {
   let rest = job.said.join(" ");
   const pieces = [];
   const position = (words) => rest.toLowerCase().indexOf(words.toLowerCase());
-  const heard = Object.values(job.heard_words).sort((one, other) => position(one) - position(other));
+  const heard = [...Object.values(job.heard_words), ...job.remarks.map((remark) => remark.words)].sort((one, other) => position(one) - position(other));
   for (const words of heard) {
     const start = position(words);
     if (start < 0) continue; // the same words were already marked, or they were written a little differently
@@ -438,8 +457,17 @@ function showRows(option) {
       return [make("h2", title), list];
     }),
   );
+  if (job.remarks.length) {
+    const list = make("div", "", "rows");
+    list.append(...job.remarks.map((remark) => makeRemarkRow(remark, option)));
+    find("rows").append(make("h2", "Your own questions"), list);
+  }
   const learned = option?.hours_by_question.past_jobs;
-  if (learned) find("rows").append(makeLine("Your past jobs like this", addedMoney(learned * option.crew_rate), "learned"));
+  if (learned) {
+    const change = `${hoursText(Math.abs(learned))} ${learned > 0 ? "added" : "less"}`;
+    const reason = `your past jobs like this took ${learned > 0 ? "longer" : "less time"}`;
+    find("rows").append(makeLine(`${change}: ${reason}`, addedMoney(learned * option.crew_rate), "learned"));
+  }
 }
 
 const addedMoney = (amount) => (amount < 0 ? "−" : "+") + dollars(Math.abs(Math.round(amount)));
@@ -467,10 +495,26 @@ function makeRow(factor, option) {
   return row;
 }
 
+const describeRemark = ({ hours }) =>
+  hours === null ? "You didn't say" : hours ? `Adds ${hoursText(hours)}` : "Adds nothing";
+
+// Builds the row of one remark, in his own words. Tapping it asks how many hours it adds.
+function makeRemarkRow(remark, option) {
+  const isOpen = remark.hours === null;
+  const row = makeButton("", () => openRemark(remark), isOpen ? "row open" : "row");
+  row.id = "row-remark-" + remark.id;
+  const money = option && remark.hours ? addedMoney(remark.hours * option.crew_rate) : "";
+  row.append(makeLine(remark.words, isOpen ? "Answer" : money), make("span", describeRemark(remark), "small"));
+  return row;
+}
+
+// The first remark he hasn't answered, once all the questions are done.
+const nextRemark = () => (job.question ? undefined : job.remarks.find((remark) => remark.hours === null));
+
 // Sets the big button at the bottom to the one thing he should do next.
-function showNextStep(option, openQuestions) {
+function showNextStep(option, leftToAnswer) {
   const button = find("next-step");
-  button.classList.toggle("ready", Boolean(option) && !job.question);
+  button.classList.toggle("ready", Boolean(option) && !job.question && !nextRemark());
   if (job.answers.wires === "Not sure" && wiresStopUs()) {
     button.textContent = "I checked for wires";
     button.onclick = () => openQuestion(settings.factors.find((factor) => factor.id === "wires"));
@@ -480,19 +524,24 @@ function showNextStep(option, openQuestions) {
       if (await sendJob("PUT", `/api/jobs/${job.id}/answers`, { utility_called: true })) askNextSoon();
     };
   } else if (job.question) {
-    button.textContent = openQuestions ? `Answer ${openQuestions} more` : "Answer";
+    button.textContent = leftToAnswer ? `Answer ${leftToAnswer} more` : "Answer";
     button.onclick = () => openQuestion(job.question);
+  } else if (nextRemark()) {
+    button.textContent = `Answer ${leftToAnswer} more`;
+    button.onclick = () => openRemark(nextRemark());
   } else {
     button.textContent = `Looks right, ${dollars(option.price)}`;
     button.onclick = openAgree;
   }
 }
 
-// Opens the next question after a short pause, unless something else needs him first.
+// Opens the next question or remark after a short pause, unless something else needs him first.
 function askNextSoon() {
   clearTimeout(nextQuestionTimer);
-  if (!job.question || job.has_unread || wiresStopUs()) return;
-  nextQuestionTimer = setTimeout(() => openQuestion(job.question), PAUSE_BETWEEN_QUESTIONS);
+  const next = job.question ?? nextRemark();
+  if (!next || job.has_unread || wiresStopUs()) return;
+  const open = job.question ? openQuestion : openRemark;
+  nextQuestionTimer = setTimeout(() => open(next), PAUSE_BETWEEN_QUESTIONS);
 }
 
 // Opens one question over the job: the next one, or one he wants to correct.
@@ -519,6 +568,34 @@ function openQuestion({ id, question, answers }) {
     element.hidden = !isNext; // a correction is one tap
   }
   openCard("question");
+}
+
+// Asks how many hours a remark adds. For a new one we suggest no number, because nothing in our table covers it.
+// For one from an earlier job we suggest what he added last time.
+function openRemark(remark) {
+  const answer = (hours) => {
+    find("remark").close();
+    sendRemarkHours(remark, hours);
+  };
+  const field = find("remark-form").elements.hours;
+  find("remark-words").textContent = `"${remark.words}"`;
+  const isKnown = remark.last_hours !== null;
+  find("remark-source").textContent = isKnown ? "From your own questions" : "You also mentioned";
+  find("remark-question").textContent = isKnown
+    ? `Is it here too? Last time you added ${hoursText(remark.last_hours)}.`
+    : "This isn't in the price. How many hours does it add?";
+  field.value = remark.hours || remark.last_hours || "";
+  find("remark-form").onsubmit = (event) => {
+    event.preventDefault();
+    answer(readNumber(field));
+  };
+  find("skip-remark").onclick = () => answer(0);
+  find("remove-remark").hidden = !isKnown;
+  find("remove-remark").onclick = async () => {
+    find("remark").close();
+    if (await sendJob("DELETE", `/api/jobs/${job.id}/remarks/${remark.id}`)) askNextSoon();
+  };
+  openCard("remark");
 }
 
 // Opens the card where he decides the price and says who the quote is for.
@@ -573,7 +650,7 @@ async function saveResult(id, result) {
   if (!finished) return;
   if (currentQuote.read() === String(id)) currentQuote.forget(); // it is done, so the next quote is a new one
   if (await showProjects()) {
-    notify("Saved. After three finished jobs like this one, your prices follow your real numbers.", { isGood: true });
+    notify("Saved. Your next price for a job like this one learns from it.", { isGood: true });
   }
 }
 
@@ -592,6 +669,7 @@ function showRecord() {
   const answered = settings.factors.filter((factor) => factor.id in job.answers);
   find("record-answers").replaceChildren(
     ...answered.map((factor) => makeLine(factor.label, job.answers[factor.id])),
+    ...job.remarks.map((remark) => makeLine(remark.words, describeRemark(remark))),
   );
 }
 

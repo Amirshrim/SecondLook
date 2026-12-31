@@ -2,20 +2,28 @@ from app.questions import CHECKS, FACTORS, TABLE, choose_questions, keep_valid, 
 
 
 def test_oak_asks_what_he_left_out():  # T1 02:56
-    assert choose_questions({"job": "Removal", "under": "House, pool or fence"}) == [
-        "size", "wires", "crane", "drag", "access", "stump", "haul",
-    ]  # fmt: skip
+    assert choose_questions({"job": "Removal", "under": "House, pool or fence"}, []) == (
+        ["size", "wires", "crane", "drag", "access", "stump", "haul"], [],
+    )  # fmt: skip
 
 
 def test_never_more_than_five_checks():
-    chosen = choose_questions({"job": "Removal"})
+    chosen, _ = choose_questions({"job": "Removal"}, [])
     assert len([name for name in chosen if name in CHECKS]) == 5
     everything_answered = {"job": "Removal", **{name: "Not sure" for name in chosen}}
     assert next_question(chosen, everything_answered) is None
 
 
 def test_trim_gets_a_short_list():
-    assert choose_questions({"job": "Trim"}) == ["size", "wires", "haul"]
+    assert choose_questions({"job": "Trim"}, []) == (["size", "wires", "haul"], [])
+
+
+def test_his_own_questions_share_the_five_places():
+    own = [{"id": number, "words": "a wasp nest", "hours": 1} for number in range(6)]
+    from_table, own_to_ask = choose_questions({"job": "Removal"}, own)
+    assert from_table[:4] == ["size", "wires", "under", "crane"] and len(own_to_ask) == 1
+    from_table, own_to_ask = choose_questions({"job": "Trim"}, own)  # a trim leaves more places
+    assert from_table == ["size", "wires", "haul"] and len(own_to_ask) == 3
 
 
 def test_the_kind_of_job_is_asked_first():

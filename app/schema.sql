@@ -42,6 +42,25 @@ CREATE TABLE IF NOT EXISTS recordings (
     is_read   INTEGER NOT NULL DEFAULT 0
 );
 
+-- Things he mentioned that are not in the decision table, such as a wasp nest, and his own questions asked on this job.
+CREATE TABLE IF NOT EXISTS remarks (
+    id              INTEGER PRIMARY KEY,
+    job_id          INTEGER NOT NULL REFERENCES jobs (id),
+    words           TEXT NOT NULL,     -- his own words
+    hours           REAL,              -- empty until he answers; 0 means it adds nothing
+    own_question_id INTEGER REFERENCES own_questions (id),
+    is_asked        INTEGER NOT NULL DEFAULT 0  -- 1 if the app asked about it before he mentioned it
+);
+
+-- What the app learned to ask him. Each one began as a remark that added hours.
+CREATE TABLE IF NOT EXISTS own_questions (
+    id         INTEGER PRIMARY KEY,
+    owner_id   TEXT NOT NULL REFERENCES owners (id),
+    words      TEXT NOT NULL,
+    hours      REAL NOT NULL,          -- what he added last time
+    is_removed INTEGER NOT NULL DEFAULT 0
+);
+
 -- What he told us about his business. It appears on every quote.
 CREATE TABLE IF NOT EXISTS businesses (
     owner_id TEXT PRIMARY KEY REFERENCES owners (id),
