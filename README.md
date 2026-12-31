@@ -17,7 +17,7 @@ businesses (name, logo, tax) ── owners (cookie id, rates) ──< jobs (answ
                                                                  └── quotes (number, PDF)
 ```
 
-First he enters his business and rates. Once the wires are cleared, the price follows every answer, and he agrees or sets his own. If he mentions something new, such as a wasp nest, he gives its hours and the next job asks about it. Each similar finished job, up to three, moves the next price a third closer to his real hours and rate.
+Once the wires are cleared, the price follows every answer. If he mentions something new, such as a wasp nest, he gives its hours and the next job asks about it. Each similar finished job, up to three, moves the next price a third closer to his real hours and rate.
 
 | File | Language | What it does |
 |---|---|---|
@@ -26,8 +26,8 @@ First he enters his business and rates. Once the wires are cleared, the price fo
 | `app/questions.py`, `app/remarks.py`, `app/price.py` | Python | What to ask, and the warnings; his own questions; hours, price, equipment, and learning |
 | `app/quote.py`, `app/pdf.py` | Python | What the customer's quote says; draws it as a PDF with the font in `app/fonts/` |
 | `app/storage.py`, `app/schema.sql` | Python, SQL | Saves and loads; the seven tables |
-| `app/decision_table.json` | JSON | Questions, answers, hours, warnings, equipment, starting rates. To change one, edit only this file |
-| `app/saved_responses.json`, `app/sample_jobs.json` | JSON | AI responses for running without a key; made-up projects that never affect a price |
+| `app/decision_table.json` | JSON | Questions, answers, hours, warnings, equipment, rates. To change one, edit only this |
+| `app/saved_responses.json`, `app/sample_jobs.json` | JSON | Real AI responses for running without a key; made-up projects |
 | `web/index.html`, `web/style.css`, `web/app.js` | HTML, CSS, JavaScript | The screens, how they look, and what the buttons do |
 | `tests/`, `pyproject.toml`, `uv.lock` | Python, TOML | Checks the rules and the whole workflow; the packages and their versions |
 | `.github/workflows/pipeline.yml`, `Dockerfile`, `compose.yaml` | YAML, Dockerfile | What runs on every push; packs the app; runs it with https and a disk |
@@ -36,10 +36,9 @@ First he enters his business and rates. Once the wires are cleared, the price fo
 
 - It must return a fixed structure (`Reading` in `understand.py`) and never sees or sets a price. Code drops an answer that is not on the list, or whose quoted words he didn't say. Then we ask him.
 - He sees the words behind each answer. What he taps wins over what the AI heard.
-- A failed call is tried twice more. His words stay saved, so he can try again or finish by tapping.
-- The saved responses are real ones, recorded once. Nothing would tell us yet if the model got worse.
+- A failed call is tried twice more. His words stay saved, so he can try again or finish by tapping. Nothing would tell us yet if the model got worse.
 
-**Cost of one quote: about 1 cent (estimate).** One minute of speech at $0.0045 (`gpt-transcribe`), plus two readings by `gpt-6.1-terra` (800 tokens in, 600 out, at $1 and $5 per million). 1,000 customers with 40 quotes a month each (assumption) cost about $500 a month and pay $30,000. That needs sign-in, a limit on AI calls per phone, and Postgres instead of SQLite.
+**Cost of one quote: about 1 cent (estimate).** A minute of speech at $0.0045 (`gpt-transcribe`) and two readings by `gpt-6.1-terra` (800 tokens in, 600 out, at $1 and $5 per million). 1,000 customers with 40 quotes a month each (assumption) cost about $500 a month and pay $30,000. That needs sign-in, a limit on AI calls per phone, and Postgres instead of SQLite.
 
 ## From merge to live
 
@@ -61,7 +60,8 @@ The image build (9 to 27) and type check (5 to 9) take the most. uv and side-by-
 ## Amir's decisions
 
 - The product suggests a price. The AI tool had argued against it.
-- Voice in, at most five questions about what he didn't say, and the log fills itself. No WhatsApp agent, no invoices yet.
+- Voice in, at most five questions about what he didn't say, and the log fills itself.
+- No WhatsApp agent for missed calls, and no invoices yet.
 
 ## Tools and review log
 
