@@ -211,11 +211,15 @@ async function sendAnswer(id, answer) {
   if (wasOpen) askNextSoon();
 }
 
-// Sends how many hours a remark adds. Remarks are things he mentioned that are not in our questions.
+// Sends how many hours a remark adds. A remark is something he mentioned that is not in our
+// questions, on this job or on an earlier one.
 async function sendRemarkHours(remark, hours) {
   const body = { remark_hours: { [remark.id]: hours } };
   if (!(await sendJob("PUT", `/api/jobs/${job.id}/answers`, body))) return;
   showChangedRow("remark-" + remark.id);
+  if (hours && remark.last_hours === null) {
+    notify("Added to your questions. I'll ask about it on your next jobs.", { isGood: true });
+  }
   if (remark.hours === null) askNextSoon();
 }
 
@@ -453,7 +457,7 @@ function showRows(option) {
   if (job.remarks.length) {
     const list = make("div", "", "rows");
     list.append(...job.remarks.map((remark) => makeRemarkRow(remark, option)));
-    find("rows").append(make("h2", "You also mentioned"), list);
+    find("rows").append(make("h2", "Your own questions"), list);
   }
   const learned = option?.hours_by_question.past_jobs;
   if (learned) find("rows").append(makeLine("Your past jobs like this", addedMoney(learned * option.crew_rate), "learned"));
@@ -485,7 +489,7 @@ function makeRow(factor, option) {
 }
 
 const describeRemark = ({ hours }) =>
-  hours === null ? "Not in the price yet" : hours ? `Adds ${hours} hours` : "Adds nothing";
+  hours === null ? "You didn't say" : hours ? `Adds ${hours} hours` : "Adds nothing";
 
 // Builds the row of one remark, in his own words. Tapping it asks how many hours it adds.
 function makeRemarkRow(remark, option) {
@@ -559,7 +563,8 @@ function openQuestion({ id, question, answers }) {
   openCard("question");
 }
 
-// Asks how many hours a remark adds. We never suggest a number, because nothing in our table covers it.
+// Asks how many hours a remark adds. For a new one we suggest no number, because nothing in our table covers it.
+// For one from an earlier job we suggest what he added last time.
 function openRemark(remark) {
   const answer = (hours) => {
     find("remark").close();
@@ -567,12 +572,22 @@ function openRemark(remark) {
   };
   const field = find("remark-form").elements.hours;
   find("remark-words").textContent = `"${remark.words}"`;
-  field.value = remark.hours || "";
+  const isKnown = remark.last_hours !== null;
+  find("remark-source").textContent = isKnown ? "From your own questions" : "You also mentioned";
+  find("remark-question").textContent = isKnown
+    ? `Is it here too? Last time you added ${remark.last_hours} hours.`
+    : "This isn't in the price. How many hours does it add?";
+  field.value = remark.hours || remark.last_hours || "";
   find("remark-form").onsubmit = (event) => {
     event.preventDefault();
     answer(readNumber(field));
   };
   find("skip-remark").onclick = () => answer(0);
+  find("remove-remark").hidden = !isKnown;
+  find("remove-remark").onclick = async () => {
+    find("remark").close();
+    if (await sendJob("DELETE", `/api/jobs/${job.id}/remarks/${remark.id}`)) askNextSoon();
+  };
   openCard("remark");
 }
 

@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app import server, storage, understand
+from app import remarks, server, storage, understand
 from app.understand import SAVED_RESPONSES, AIFailed, Reading
 
 OAK, PINE, MAPLE, OAK_ANSWERS, PINE_ANSWERS = [saved["text"] for saved in SAVED_RESPONSES]
@@ -141,9 +141,65 @@ def test_something_outside_the_table_adds_only_the_hours_he_gives(phone):
     assert agreed["hours"] == hours_without_it + 1.5 and "wasp" not in agreed["quote"]
 
 
+def set_hours(phone, job, hours):
+    body = {"remark_hours": {job["remarks"][0]["id"]: hours}}
+    return phone.put(f"/api/jobs/{job['id']}/answers", json=body).json()
+
+
+# He mentions a wasp nest on one job. On the next one, where he forgets it, the app asks.
+def test_mentioned_on_one_job_and_asked_on_the_next(phone):
+    set_hours(phone, phone.post("/api/jobs", data={"text": MAPLE}).json(), 1.5)
+
+    job = phone.post("/api/jobs", data={"text": OAK}).json()
+    [nest] = job["remarks"]
+    assert (nest["words"], nest["hours"], nest["last_hours"]) == ("a wasp nest up top", None, 1.5)
+    assert job["chosen_questions"] == [
+        "size",
+        "wires",
+        "crane",
+        "drag",
+        "stump",
+        "haul",
+    ]  # five with the nest
+
+    set_hours(phone, job, 3)
+    next_job = phone.post("/api/jobs", data={"text": OAK}).json()
+    assert next_job["remarks"][0]["last_hours"] == 3  # it remembers his last number
+
+    phone.delete(f"/api/jobs/{next_job['id']}/remarks/{next_job['remarks'][0]['id']}")
+    assert phone.post("/api/jobs", data={"text": OAK}).json()["remarks"] == []
+
+    phone.cookies.clear()  # another owner never sees his questions
+    assert phone.post("/api/jobs", data={"text": OAK}).json()["remarks"] == []
+
+
+def test_his_own_question_said_again_is_not_a_second_question(phone, monkeypatch):
+    set_hours(phone, phone.post("/api/jobs", data={"text": MAPLE}).json(), 1.5)
+    same_words = phone.post("/api/jobs", data={"text": MAPLE}).json()
+    assert [remark["hours"] for remark in same_words["remarks"]] == [1.5]
+
+    question_id = same_words["remarks"][0]["own_question_id"]
+    heard = [
+        {"question": "job", "answer": "Removal", "his_words": "remove"},
+        {"question": f"own-{question_id}", "answer": "Yes", "his_words": "hornets in it"},
+        {"question": "own-99", "answer": "Yes", "his_words": "hornets in it"},  # he has no such question
+    ]
+    reading = Reading.model_validate({"tree": None, "answers": heard, "remarks": []})
+    monkeypatch.setattr(understand, "ask_model", lambda *_: reading)
+    other_words = phone.post("/api/jobs", data={"text": "Remove it, there are hornets in it."}).json()
+    assert [(remark["words"], remark["hours"]) for remark in other_words["remarks"]] == [
+        ("a wasp nest up top", 1.5)
+    ]
+
+
+def test_an_item_that_adds_nothing_is_not_asked_again(phone):
+    set_hours(phone, phone.post("/api/jobs", data={"text": MAPLE}).json(), 0)
+    assert phone.post("/api/jobs", data={"text": OAK}).json()["remarks"] == []
+
+
 def test_the_same_remark_is_kept_once_and_only_two_are_asked(phone):
     job_id = phone.post("/api/jobs", data={"text": MAPLE}).json()["id"]
-    server.save_remarks(job_id, ["wasp nest", "old tree house", "a parked boat"])
+    remarks.save_heard(job_id, {}, ["wasp nest", "old tree house", "a parked boat"])
     words = [remark["words"] for remark in storage.load_remarks(job_id)]
     assert words == ["a wasp nest up top", "old tree house"]
 
@@ -209,8 +265,8 @@ def test_answers_the_ai_made_up_are_dropped(monkeypatch):
     ]
     reading = Reading.model_validate({"tree": "white oak", "answers": made_up, "remarks": ["a beehive"]})
     monkeypatch.setattr(understand, "ask_model", lambda *_: reading)
-    result = understand.understand("Take down an oak, seventy feet.", None)
-    assert result == ("", {"job": "Removal"}, {"job": "Take down"}, [])
+    result = understand.understand("Take down an oak, seventy feet.", None, [])
+    assert result == ("", {"job": "Removal"}, {"job": "Take down"}, {}, [])
 
 
 def test_bad_input_is_refused(phone):

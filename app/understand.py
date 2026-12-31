@@ -5,6 +5,7 @@ import os
 import re
 from functools import cache
 from pathlib import Path
+from typing import Any, NamedTuple
 
 from openai import OpenAI, OpenAIError
 from pydantic import BaseModel
@@ -44,6 +45,15 @@ class Reading(BaseModel):
     remarks: list[str]
 
 
+# What we keep from the reading after checking it.
+class Heard(NamedTuple):
+    tree: str
+    answers: dict[str, str]  # question id -> answer
+    his_words: dict[str, str]  # question id -> the words behind the answer
+    own_answers: dict[int, str]  # id of one of his own questions -> "Yes" or "No"
+    remarks: list[str]  # things that could add work but no question is about
+
+
 class AIFailed(Exception):
     """The AI could not be used. The message is shown to the owner."""
 
@@ -68,17 +78,21 @@ def transcribe(audio: bytes, file_name: str) -> str:
         raise AIFailed("The AI is not answering right now.") from error
 
 
-# Lists the questions for the model, straight from the decision table.
-def describe_questions() -> str:
+# Lists the questions for the model: the decision table, then the questions the app learned from him.
+def describe_questions(own_questions: list[dict[str, Any]]) -> str:
     lines = []
     for name, factor in FACTORS.items():
         rule = f" Rule: {factor['heard_if']}" if "heard_if" in factor else ""
         lines.append(f"- {name}: {factor['question']} Answers: {json.dumps(factor['answers'])}.{rule}")
+    for own in own_questions:
+        lines.append(
+            f'- own-{own["id"]}: Is this here too, also in other words: "{own["words"]}"? Answers: ["Yes", "No"].'
+        )
     return "\n".join(lines)
 
 
 # Asks the model what he said. Without a key it uses the saved responses, which exist only for the examples.
-def ask_model(text: str, question_on_screen: str | None) -> Reading:
+def ask_model(text: str, question_on_screen: str | None, own_questions: list[dict[str, Any]]) -> Reading:
     if not has_key():
         for saved in SAVED_RESPONSES:
             if saved["text"] == text:
@@ -87,7 +101,7 @@ def ask_model(text: str, question_on_screen: str | None) -> Reading:
     try:
         response = openai_client().responses.parse(
             model=READING_MODEL,
-            instructions=INSTRUCTIONS + describe_questions(),
+            instructions=INSTRUCTIONS + describe_questions(own_questions),
             input=f"Question on his screen: {question_on_screen or 'none'}\nHe said: {text}",
             text_format=Reading,
         )
@@ -108,15 +122,20 @@ def was_said(words: str, text: str) -> bool:
     return bool(simplify(words)) and f" {simplify(words)} " in f" {simplify(text)} "
 
 
-# Reads his words. Returns the tree, the answers, the words behind each answer, and the remarks:
-# things that could add work but are not in the decision table.
-def understand(
-    text: str, question_on_screen: str | None
-) -> tuple[str, dict[str, str], dict[str, str], list[str]]:
-    reading = ask_model(text, question_on_screen)
+# Reads his words, and keeps only what he really said and what fits our questions or his own.
+def understand(text: str, question_on_screen: str | None, own_questions: list[dict[str, Any]]) -> Heard:
+    reading = ask_model(text, question_on_screen, own_questions)
     heard = [item for item in reading.answers if was_said(item.his_words, text)]
     answers = keep_valid({item.question: item.answer for item in heard})
-    his_words = {item.question: item.his_words for item in heard if item.question in answers}
-    tree = reading.tree if reading.tree and was_said(reading.tree, text) else ""
-    remarks = [remark for remark in reading.remarks if was_said(remark, text)]
-    return tree, answers, his_words, remarks
+    yes_or_no = {item.question: item.answer for item in heard if item.answer in ("Yes", "No")}
+    return Heard(
+        tree=reading.tree if reading.tree and was_said(reading.tree, text) else "",
+        answers=answers,
+        his_words={item.question: item.his_words for item in heard if item.question in answers},
+        own_answers={
+            own["id"]: yes_or_no[f"own-{own['id']}"]
+            for own in own_questions
+            if f"own-{own['id']}" in yes_or_no
+        },
+        remarks=[remark for remark in reading.remarks if was_said(remark, text)],
+    )

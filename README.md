@@ -13,20 +13,21 @@ voice or text ─> understand.py ─> questions.py ─> price.py ─────
                                       └─ decision_table.json ─┘   └─ past jobs with real hours feed price.py
 
 businesses (name, logo, tax) ── owners (cookie id, rates) ──< jobs (answers, price, real hours) ──< recordings (his words)
-                                                                 ├──< remarks (not in the table, hours)
+                                                                 ├──< remarks (his own additions) >── own_questions
                                                                  └── quotes (number, PDF)
 ```
 
-First he enters his business and rates. Then there are two windows: the quote he works on, and all his projects. Code asks up to five checks he left out. If he mentions something the table lacks, such as a wasp nest, it asks how many hours that adds. Once the wires are cleared, the price follows every answer, and he agrees or sets his own. After three finished jobs of the same type and height, the next price uses their real hours and right prices.
+First he enters his business and rates. Then there are two windows: the quote he works on, and all his projects. Code asks up to five checks he left out. If he mentions something the table lacks, such as a wasp nest, he says how many hours it adds, and from the next job the app asks about it by itself. Once the wires are cleared, the price follows every answer, and he agrees or sets his own. After three finished jobs of the same type and height, the next price uses their real hours and right prices.
 
 | File | Language | What it does |
 |---|---|---|
 | `app/server.py` | Python | Every address the phone calls, and the order of the steps |
 | `app/understand.py` | Python | The AI part: voice to text, text to listed answers |
 | `app/questions.py` | Python | Picks what to ask, and the warnings |
+| `app/remarks.py` | Python | Learns new questions from what he mentions |
 | `app/price.py` | Python | Hours, price, equipment, and learning from past jobs |
 | `app/quote.py`, `app/pdf.py` | Python | What the customer's quote says; draws it as a PDF with the font in `app/fonts/` |
-| `app/storage.py`, `app/schema.sql` | Python, SQL | Saves and loads; the six tables |
+| `app/storage.py`, `app/schema.sql` | Python, SQL | Saves and loads; the seven tables |
 | `app/decision_table.json` | JSON | Questions, answers, hours, warnings, equipment, starting rates. To change one, edit only this file |
 | `app/saved_responses.json`, `app/sample_jobs.json` | JSON | AI responses for running without a key; made-up projects that never affect a price |
 | `web/index.html`, `web/style.css`, `web/app.js` | HTML, CSS, JavaScript | The screens, how they look, and what the buttons do |
