@@ -29,9 +29,15 @@ def keep_valid(heard):
 
 
 def questions(job, known):
-    """known: {factor id: answer}, already through keep_valid."""
+    """known: {factor id: answer}, already through keep_valid. Call it once per job and save the list:
+    calling it again after five answers would bring up the checks that were left out."""
     checks = ["size", "wires"] if job == "trim" else CHECKS
     return [i for i in checks if i not in known][:MAX_QUESTIONS]
+
+
+def still_open(asked, known):
+    """What is left to answer from the list we saved."""
+    return [i for i in asked if i not in known]
 
 
 def not_checked(known):

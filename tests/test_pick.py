@@ -1,5 +1,5 @@
 from app.pick import (CHECKS, DAMAGED_WOOD, DATA, FACTORS, SOUND_WOOD, STARTING_RATES, estimate, keep_valid,
-                  learned, message_lines, not_checked, options, questions, warnings)
+                  learned, message_lines, not_checked, options, questions, still_open, warnings)
 
 RATE = {"crew_hour": 100, "crane": 1000, "stump": 50, "haul": 50}
 EASY = {"size": "60 to 80 ft", "wires": "None", "under": "Nothing", "crane": "No",
@@ -31,6 +31,12 @@ def test_yes_and_no_become_listed_answers():
         "access": "People only", "wires": "Near or touching"}
     assert keep_valid({"drag": "yes", "size": "yes"}) == {}  # yes to what? keep asking
     assert keep_valid({"drag": "no"}) == {"drag": "Short and flat"}
+
+
+def test_never_more_than_five_questions():
+    asked = questions("removal", {})
+    known = {i: "Not sure" for i in asked}
+    assert len(asked) == 5 and still_open(asked, known) == []
 
 
 def test_trim_asks_two_things():
