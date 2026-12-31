@@ -23,6 +23,7 @@
     {
       "id": "wires", "label": "Wires", "group": "Around it", "step": "check", "on_a_trim": "ask",
       "question": "Any wires near the tree or the drop zone?",
+      "heard_if": "Any wire or power pole seen or mentioned near the tree counts as near, also when the distance is unclear.",
       "answers": ["None", "Near or touching", "Not sure"],
       "warn": {
         "Near or touching": "Stop. Treat every wire as live and call the utility before you send a price.",

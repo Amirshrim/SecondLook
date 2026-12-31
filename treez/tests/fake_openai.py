@@ -24,14 +24,14 @@ class FakeModel:
     def happen(self, type, **fields):
         self.events.put_nowait(Thing(type=type, **fields))
 
-    def call_tool(self, item, answer="Seen", sure=True, note="note"):
+    def call_tool(self, item, answer="Seen", sure=True, note="note", moment=None):
         call = {
             "type": "function_call",
             "call_id": "c1",
             "arguments": json.dumps({"items": [{"item": item, "answer": answer, "sure": sure, "note": note}]}),
         }
-        self.happen("response.event", event={"type": "response.output_item.done", "item": call})
-        self.happen("response.event", event={"type": "response.completed"})
+        self.happen("response.event", event={"type": "response.output_item.done", "item": call}, delegation_id=moment)
+        self.happen("response.event", event={"type": "response.completed"}, delegation_id=moment)
 
     async def send(self, event):
         self.sent.append(event)

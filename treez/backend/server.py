@@ -179,7 +179,7 @@ async def listen(phone, talk):
         picture = message.get("picture", "")
         if not picture.startswith("data:image/jpeg;base64,") or len(picture) > MAX_PICTURE:
             return
-        talk.picture, talk.second = picture, float(message.get("second", 0))
+        talk.pictures[message["id"]] = (picture, float(message["second"]))
 
 
 if __name__ == "__main__":

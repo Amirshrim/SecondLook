@@ -56,7 +56,7 @@ class LiveCall {
     });
   }
 
-  sendPicture(picture) { if (picture && this.backend?.readyState === WebSocket.OPEN) this.backend.send(JSON.stringify({ picture, second: (performance.now() - this.recordingSince) / 1000 })); }
+  sendPicture(id, picture) { if (picture && this.backend?.readyState === WebSocket.OPEN) this.backend.send(JSON.stringify({ id, picture, second: (performance.now() - this.recordingSince) / 1000 })); }
 
   mute(on) { this.stream?.getAudioTracks().forEach((track) => (track.enabled = !on)); }
 

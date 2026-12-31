@@ -13,9 +13,9 @@ SECONDS = 4  # between two steps
 class SavedCall(Call):
     async def run(self, offer):
         await self.to_phone({"example": True})
-        for step in STEPS[self.list.subject["thing"]]:
-            await self.to_phone({"picture": True})
+        for number, step in enumerate(STEPS[self.list.subject["thing"]], 1):
+            await self.to_phone({"picture": str(number)})
             await self.show_caption(step["said"])
             await asyncio.sleep(SECONDS)
             for detail in step["saved"]:
-                await self.save(detail)
+                await self.save(detail, str(number))

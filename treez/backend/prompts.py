@@ -45,6 +45,7 @@ Safety
 
 Delegation policy
 - The backend saves items. Delegate as soon as an item is clearly visible on camera, or the customer answered a question, even if they are silent.
+- Delegate one item at a time, at the moment you see it, so its picture shows it. Don't collect several first.
 - Say to the backend which item it is and what you saw or heard.
 - Do not delegate for small talk or for something you only guess."""
 

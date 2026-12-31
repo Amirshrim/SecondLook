@@ -29,7 +29,7 @@ class Call:
         self.caption = ""
         self.last_voice = time.monotonic()
         self.current, self.current_since = None, 0  # the item we are asking for
-        self.picture, self.second = None, 0  # the last picture from the phone, taken when the model saw something, and its place in the video
+        self.pictures = {}  # what the phone showed each time the model asked to save something: id -> (picture, second in the video)
         self.waiting_results = False
         self.closing = False
 
@@ -111,9 +111,9 @@ class Call:
             self.last_voice = time.monotonic()
             self.caption = ""
         elif event.type == "session.delegation.created":
-            await self.to_phone({"picture": True})  # the model has just seen something: ask the phone for a picture of it
+            await self.to_phone({"picture": event.delegation.id})  # the model has just seen something: ask the phone for a picture of it
         elif event.type == "response.event":
-            await self.handle_saving(event.event)
+            await self.handle_saving(event.event, event.delegation_id)
         elif event.type == "error":
             print("OpenAI:", event.error.message, flush=True)
 
@@ -128,19 +128,20 @@ class Call:
             self.caption = ""
             await self.speak(SAFE_LINE[self.language])
 
-    async def save(self, detail):
-        """Adds one detail to the checklist, if the checklist accepts it, and shows it on the phone."""
+    async def save(self, detail, moment):
+        """Adds one detail to the checklist, if the checklist accepts it, and shows it on the phone. `moment` is its picture's id."""
         item = detail["item"]
-        if self.list.save(**detail, picture=self.picture, second=self.second):
+        picture, second = self.pictures.get(moment, (None, 0))
+        if self.list.save(**detail, picture=picture, second=second):
             found = self.list.found[item]
             print("Saved:", json.dumps(detail, ensure_ascii=False), flush=True)
-            await self.to_phone({"found": {"id": item, "state": found["state"], "note": found["note"]}, "score": self.list.score()})
+            await self.to_phone({"found": {"id": item, "state": found["state"], "note": found["note"], "moment": moment}, "score": self.list.score()})
 
-    async def handle_saving(self, event):
+    async def handle_saving(self, event, moment):
         """The saving model asks us to save an item; we save it and answer with what is still missing."""
         if event["type"] == "response.output_item.done" and event["item"]["type"] == "function_call":
             for detail in json.loads(event["item"]["arguments"])["items"]:
-                await self.save(detail)
+                await self.save(detail, moment)
             say = await self.move_to_next()
             output = {"type": "function_call_output", "call_id": event["item"]["call_id"], "output": json.dumps({"next": say}, ensure_ascii=False)}
             await self.model.send({"type": "response.item.create", "item": output})

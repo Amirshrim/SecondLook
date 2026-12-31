@@ -110,9 +110,10 @@ def test_a_call_fills_the_checklist(phone, monkeypatch):
         assert line.receive_json() == {"answer": "answer to offer"}
         assert line.receive_json() == {"next": "size"}
         assert "הצמח" in line.receive_json()["caption"]
-        line.send_json({"picture": "data:image/jpeg;base64,AAAA", "second": 7.5})
-        model.call_tool("size")
-        assert line.receive_json() == {"found": {"id": "size", "state": "ok", "note": "note"}, "score": 15.0}
+        for moment, second in (("d1", 7.5), ("d2", 9)):  # a later picture must not replace the first one's
+            line.send_json({"id": moment, "picture": "data:image/jpeg;base64,AAAA", "second": second})
+        model.call_tool("size", moment="d1")
+        assert line.receive_json() == {"found": {"id": "size", "state": "ok", "note": "note", "moment": "d1"}, "score": 15.0}
         assert line.receive_json() == {"next": "wires"}
         model.happen("session.output_transcript.delta", delta=" צעד אחורה")
         line.receive_json()
