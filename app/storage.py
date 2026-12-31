@@ -120,6 +120,13 @@ def add_job(owner_id: str) -> int:
     return job_id
 
 
+# Deletes a job that never got any words.
+def remove_empty_job(job_id: int) -> None:
+    with open_database() as database:
+        database.execute("DELETE FROM recordings WHERE job_id = ?", (job_id,))
+        database.execute("DELETE FROM jobs WHERE id = ?", (job_id,))
+
+
 # Loads one job. It must belong to this owner, so nobody can open another owner's job by guessing its number.
 def load_job(owner_id: str, job_id: int) -> dict[str, Any] | None:
     with open_database() as database:
@@ -169,7 +176,7 @@ def load_unread_recordings(job_id: int) -> list[dict[str, Any]]:
 def load_words(job_id: int) -> list[str]:
     with open_database() as database:
         rows = database.execute(
-            "SELECT text FROM recordings WHERE job_id = ? AND text IS NOT NULL ORDER BY id", (job_id,)
+            "SELECT text FROM recordings WHERE job_id = ? AND text != '' ORDER BY id", (job_id,)
         )
         return [row["text"] for row in rows]
 

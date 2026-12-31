@@ -71,12 +71,16 @@ def openai_client() -> OpenAI:
     return OpenAI(timeout=20, max_retries=2)
 
 
-# Turns a recording into text.
+# Turns a recording into text. Only noise or silence gives an empty text.
 def transcribe(audio: bytes, file_name: str) -> str:
     if not has_key():
         raise AIFailed("There is no AI key on this server, so it can't listen to recordings.")
     try:
-        return openai_client().audio.transcriptions.create(model=VOICE_MODEL, file=(file_name, audio)).text
+        return (
+            openai_client()
+            .audio.transcriptions.create(model=VOICE_MODEL, file=(file_name, audio))
+            .text.strip()
+        )
     except (OpenAIError, ValueError) as error:  # ValueError: the reply was not readable
         raise AIFailed("The AI is not answering right now.") from error
 

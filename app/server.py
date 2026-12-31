@@ -147,6 +147,9 @@ def read_recordings(job: dict[str, Any]) -> str | None:
             if text is None:
                 text = transcribe(recording["audio"], recording["file_name"])
                 storage.save_transcript(recording["id"], text)
+            if not text:  # only noise, so there is nothing for the AI to read
+                storage.mark_as_read(recording["id"])
+                continue
             heard = understand(text, recording["question"], storage.load_own_questions(job["id"]))
             # First his own questions, so save_answers doesn't choose one that he just answered.
             remarks.save_heard(job["id"], heard.own_answers, heard.remarks)
@@ -277,7 +280,11 @@ def create_job(
     owner_id: Owner, text: Annotated[str, Form()] = "", audio: UploadFile | None = None
 ) -> dict[str, Any]:
     job = current_job(owner_id, storage.add_job(owner_id))
-    return describe_job(job, owner_id, add_words(job, text, audio, question=None))
+    problem = add_words(job, text, audio, question=None)
+    if not problem and not storage.load_words(job["id"]):  # only noise, so there is no job to keep
+        storage.remove_empty_job(job["id"])
+        raise HTTPException(422, "I didn't hear any words. Try again, or type it.")
+    return describe_job(job, owner_id, problem)
 
 
 @app.get("/api/jobs/{job_id}")

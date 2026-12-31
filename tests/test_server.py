@@ -306,6 +306,18 @@ def test_a_recording_without_a_key_is_kept(phone):
     assert "saved" in job["problem"] and job["has_unread"]
 
 
+def test_a_recording_of_only_noise_makes_no_job(phone, monkeypatch):
+    monkeypatch.setattr(server, "transcribe", lambda *_: "")
+    wind = {"audio": ("recording.webm", b"wind")}
+    answer = phone.post("/api/jobs", files=wind)
+    assert answer.status_code == 422 and "didn't hear any words" in answer.json()["detail"]
+    assert len(phone.get("/api/jobs").json()) == 3  # only the samples
+
+    job = phone.post("/api/jobs", data={"text": OAK}).json()
+    after_noise = phone.post(f"/api/jobs/{job['id']}/words", files=wind).json()
+    assert (after_noise["answers"], after_noise["said"]) == (job["answers"], [OAK])
+
+
 def test_answers_the_ai_made_up_are_dropped(monkeypatch):
     made_up = [
         {"question": "wires", "answer": "None", "his_words": "no wires at all"},  # he never said it
