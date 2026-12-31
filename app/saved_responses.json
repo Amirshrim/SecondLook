@@ -5,7 +5,7 @@
     "response": {
       "tree": "red oak",
       "answers": [
-        {"question": "job", "answer": "Removal", "his_words": "taking out"},
+        {"question": "job", "answer": "Removal", "his_words": "Taking out a red oak"},
         {"question": "under", "answer": "House, pool or fence", "his_words": "leans a little toward the house"}
       ],
       "remarks": []
@@ -17,7 +17,7 @@
     "response": {
       "tree": "pine",
       "answers": [
-        {"question": "job", "answer": "Removal", "his_words": "remove"},
+        {"question": "job", "answer": "Removal", "his_words": "Remove a pine"},
         {"question": "under", "answer": "House, pool or fence", "his_words": "over a pool enclosure"},
         {"question": "haul", "answer": "Yes", "his_words": "haul the debris"}
       ],
@@ -30,15 +30,15 @@
     "response": {
       "tree": "maple",
       "answers": [
-        {"question": "job", "answer": "Removal", "his_words": "take down"},
+        {"question": "job", "answer": "Removal", "his_words": "Take down a maple"},
         {"question": "size", "answer": "30 to 60 ft", "his_words": "about fifty feet"},
         {"question": "wires", "answer": "None", "his_words": "no wires"},
         {"question": "under", "answer": "Nothing", "his_words": "nothing under it"},
-        {"question": "crane", "answer": "No", "his_words": "no crane"},
+        {"question": "crane", "answer": "No", "his_words": "No crane"},
         {"question": "drag", "answer": "Short and flat", "his_words": "short flat drag"},
         {"question": "access", "answer": "Truck or loader", "his_words": "the truck can get to it"}
       ],
-      "remarks": ["a wasp nest up top"]
+      "remarks": ["wasp nest up top"]
     }
   },
   {
@@ -47,10 +47,10 @@
     "response": {
       "tree": null,
       "answers": [
-        {"question": "size", "answer": "60 to 80 ft", "his_words": "about seventy feet"},
+        {"question": "size", "answer": "60 to 80 ft", "his_words": "About seventy feet"},
         {"question": "wires", "answer": "None", "his_words": "no wires"},
         {"question": "crane", "answer": "No", "his_words": "I wouldn't bring a crane"},
-        {"question": "drag", "answer": "Long and sloped", "his_words": "150 foot drag with a slope"},
+        {"question": "drag", "answer": "Long and sloped", "his_words": "a 150 foot drag with a slope"},
         {"question": "access", "answer": "People only", "his_words": "only people fit through the gate"}
       ],
       "remarks": []
@@ -64,10 +64,10 @@
       "answers": [
         {"question": "size", "answer": "60 to 80 ft", "his_words": "Sixty, seventy feet"},
         {"question": "wires", "answer": "None", "his_words": "no wires"},
-        {"question": "crane", "answer": "Yes", "his_words": "I'd want a crane"},
+        {"question": "crane", "answer": "Yes", "his_words": "I'd want a crane for this one."},
         {"question": "drag", "answer": "Short and flat", "his_words": "Short flat drag"},
         {"question": "access", "answer": "Truck or loader", "his_words": "the truck gets right up to it"},
-        {"question": "stump", "answer": "No", "his_words": "Leave the stump"}
+        {"question": "stump", "answer": "No", "his_words": "Leave the stump."}
       ],
       "remarks": []
     }

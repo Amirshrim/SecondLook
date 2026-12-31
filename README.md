@@ -37,7 +37,7 @@ First he enters his business and rates. Once the wires are cleared, the price fo
 - It must return a fixed structure (`Reading` in `understand.py`) and never sees or sets a price. Code drops an answer that is not on the list, or whose quoted words he didn't say. Then we ask him.
 - He sees the words behind each answer. What he taps wins over what the AI heard.
 - A failed call is tried twice more. His words stay saved, so he can try again or finish by tapping.
-- The saved responses were written by hand. The real model has read only a few jobs, and nothing would tell us if it got worse.
+- The saved responses are real ones, recorded once. Nothing would tell us yet if the model got worse.
 
 **Cost of one quote: about 1 cent (estimate).** One minute of speech at $0.0045 (`gpt-transcribe`), plus two readings by `gpt-6.1-terra` (800 tokens in, 600 out, at $1 and $5 per million). 1,000 customers with 40 quotes a month each (assumption) cost about $500 a month and pay $30,000. That needs sign-in, a limit on AI calls per phone, and Postgres instead of SQLite.
 

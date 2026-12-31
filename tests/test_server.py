@@ -128,7 +128,7 @@ def test_something_outside_the_table_adds_only_the_hours_he_gives(phone):
     job = phone.post("/api/jobs", data={"text": MAPLE}).json()
     job = tap(phone, job, {"trunk": "None seen", "stump": "No", "haul": "No"})
     [nest] = job["remarks"]
-    assert (nest["words"], nest["hours"]) == ("a wasp nest up top", None)
+    assert (nest["words"], nest["hours"]) == ("wasp nest up top", None)
     hours_without_it = job["options"][0]["hours"]
     assert job["question"] is None and agree(phone, job, 1200).status_code == 409  # he didn't say yet
 
@@ -154,7 +154,7 @@ def test_mentioned_on_one_job_and_asked_on_the_next(phone):
 
     job = phone.post("/api/jobs", data={"text": OAK}).json()
     [nest] = job["remarks"]
-    assert (nest["words"], nest["hours"], nest["last_hours"]) == ("a wasp nest up top", None, 1.5)
+    assert (nest["words"], nest["hours"], nest["last_hours"]) == ("wasp nest up top", None, 1.5)
     assert job["chosen_questions"] == [
         "size",
         "wires",
@@ -193,8 +193,8 @@ def test_his_own_question_said_again_opens_once_and_waits_for_him(phone, monkeyp
         job = phone.post("/api/jobs", data={"text": f"Remove it, {words}."}).json()
         return [(remark["words"], remark["hours"]) for remark in job["remarks"]]
 
-    assert hear("Yes", "hornets up there") == [("a wasp nest up top", None)]
-    assert hear("No", "no nests this time") == [("a wasp nest up top", 0)]
+    assert hear("Yes", "hornets up there") == [("wasp nest up top", None)]
+    assert hear("No", "no nests this time") == [("wasp nest up top", 0)]
 
 
 def learn_question(phone, words, hours):
@@ -250,7 +250,7 @@ def test_the_same_remark_is_kept_once_and_only_two_are_asked(phone):
     job_id = phone.post("/api/jobs", data={"text": MAPLE}).json()["id"]
     remarks.save_heard(job_id, {}, ["wasp nest", "old tree house", "a parked boat"])
     words = [remark["words"] for remark in storage.load_remarks(job_id)]
-    assert words == ["a wasp nest up top", "old tree house"]
+    assert words == ["wasp nest up top", "old tree house"]
 
 
 def test_changing_an_answer_cancels_the_agreed_price(phone):
