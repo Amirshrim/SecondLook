@@ -34,6 +34,7 @@ def test_the_crane_is_named_but_its_cost_is_not():
 
 def test_sales_tax_is_added_to_the_total():
     assert add_tax(3560, 7.25) == (258.1, 3818.1)
+    assert add_tax(50, 7.25) == (3.63, 53.63)  # exactly 3.625
     message = write_message(OAK, "red oak", 3560, False, {**BUSINESS, "tax_percent": 7.25})
     assert "Sales tax (7.25%): $258.10\nTotal: $3,818.10" in message
 

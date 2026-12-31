@@ -3,6 +3,7 @@
 pdf.py draws it. The customer never sees his hours, his rates or his warnings.
 """
 
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from app.questions import FACTORS, INCLUDED
@@ -50,9 +51,10 @@ def quote_sections(
     return {heading: section for heading, section in sections.items() if section}
 
 
-# Calculates the sales tax and the total, in dollars and cents.
+# Calculates the sales tax and the total. Decimal rounds half a cent up, as people do. Plain numbers don't always.
 def add_tax(price: int, tax_percent: float) -> tuple[float, float]:
-    tax = round(price * tax_percent / 100, 2)
+    exact_tax = price * Decimal(str(tax_percent)) / 100
+    tax = float(exact_tax.quantize(Decimal("0.01"), ROUND_HALF_UP))
     return tax, price + tax
 
 
