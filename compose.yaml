@@ -1,5 +1,6 @@
 # What runs in production. Start or update it with: docker compose up --detach --wait
 # Settings that come from outside: VERSION (which commit to run), DOMAIN and OPENAI_API_KEY.
+# HTTPS_PORT is only for a machine where the usual port, 443, is taken.
 
 services:
   # Our server. Only the https server below can reach it.
@@ -21,7 +22,7 @@ services:
   https:
     image: caddy:2.11-alpine
     command: caddy reverse-proxy --from ${DOMAIN} --to app:8000
-    ports: ["80:80", "443:443"]
+    ports: ["80:80", "${HTTPS_PORT:-443}:443"]
     volumes:
       - certificates:/data
     restart: unless-stopped

@@ -57,6 +57,7 @@ jobs:
       packages: read
     env:
       DOMAIN: localhost
+      HTTPS_PORT: 8443  # on some of GitHub's machines the usual port, 443, is already taken
     steps:
       - uses: actions/checkout@v7
       - name: Download image
@@ -67,4 +68,7 @@ jobs:
         run: docker compose up --detach --wait
       # --insecure, because localhost can't have a public certificate.
       - name: Health check
-        run: curl --fail --insecure --retry 5 --retry-all-errors https://$DOMAIN/api/start
+        run: curl --fail --insecure --retry 5 --retry-all-errors https://$DOMAIN:$HTTPS_PORT/api/start
+      - name: Show the server logs if something failed
+        if: failure()
+        run: docker compose logs
