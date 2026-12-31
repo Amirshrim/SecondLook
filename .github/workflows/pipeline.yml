@@ -1,0 +1,74 @@
+# Runs on GitHub after every push: checks the code, builds the image, and rehearses the deployment.
+name: Pipeline
+on: push
+
+env:
+  VERSION: ${{ github.sha }}  # every image is named after its commit
+
+jobs:
+  # Is the code correct?
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2  # also keeps the downloaded packages for the next run
+        with:
+          version: 0.14.x  # the same as in the Dockerfile
+      - name: Install packages
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check
+      - name: Format
+        run: uv run ruff format --check
+      - name: Types
+        run: uv run mypy
+      - name: Tests
+        run: uv run pytest
+
+  # Builds the image and saves it in GitHub's registry. Runs next to the checks, to save time.
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # This job may read the code and use the registry, nothing else.
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build image
+        run: docker build --tag ghcr.io/amirshrim/secondlook:$VERSION .
+      - name: Push image
+        run: |
+          echo "${{ github.token }}" | docker login ghcr.io --username ${{ github.actor }} --password-stdin
+          docker push ghcr.io/amirshrim/secondlook:$VERSION
+
+  # A dry run: starts the saved image with the production settings, but on GitHub's temporary machine.
+  # For a real server, point DOCKER_HOST and DOMAIN at it and run this job only for the main branch.
+  # To go back to an older version, open its run on GitHub and re-run this job.
+  deploy:
+    needs: [checks, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # This job may read the code and use the registry, nothing else.
+    permissions:
+      contents: read
+      packages: read
+    env:
+      DOMAIN: localhost
+      HTTPS_PORT: 8443  # on some of GitHub's machines the usual port, 443, is already taken
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download image
+        run: |
+          echo "${{ github.token }}" | docker login ghcr.io --username ${{ github.actor }} --password-stdin
+          docker compose pull
+      - name: Start new version
+        run: docker compose up --detach --wait
+      # --insecure, because localhost can't have a public certificate.
+      - name: Health check
+        run: curl --fail --insecure --retry 5 --retry-all-errors https://$DOMAIN:$HTTPS_PORT/api/start
+      - name: Show the server logs if something failed
+        if: failure()
+        run: docker compose logs
