@@ -41,7 +41,9 @@ def learn(answers: dict[str, str], crew_rate: int, past_jobs: list[dict[str, Any
     similar = [
         past
         for past in past_jobs
-        if past["answers"]["job"] == answers["job"] and past["answers"].get("size") == answers.get("size")
+        if past["answers"]["job"] == answers["job"]
+        and past["answers"].get("size") == answers.get("size")
+        and past["right_price"] > past["extras_cost"]  # otherwise nothing was left to pay the crew
     ]
     if len(similar) < MIN_PAST_JOBS:
         return 1, crew_rate

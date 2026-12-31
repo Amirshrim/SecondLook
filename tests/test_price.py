@@ -71,6 +71,8 @@ def test_learns_from_three_similar_jobs():
     assert learn(EASY, 240, past_jobs(3)) == (1.5, 120)
     assert learn(EASY, 240, past_jobs(2)) == (1, 240)
     assert learn(EASY, 240, past_jobs(3, size="Up to 30 ft")) == (1, 240)
+    too_cheap = [{**past, "right_price": 100} for past in past_jobs(3)]  # less than its extras of $200
+    assert learn(EASY, 240, too_cheap) == (1, 240)
     assert prices(EASY, past_jobs(3)) == [1440]  # 8 hours x 1.5 x $120
 
 
