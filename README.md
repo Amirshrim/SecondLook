@@ -79,6 +79,7 @@ Claude Code did the work as separate agents: one wrote the product, one reviewed
 
 | What the AI got wrong | How it was caught | Fix |
 |---|---|---|
+| Opening two quotes quickly could send one customer the other one's PDF | Reviewing agent, slowing the first PDF down | `2eae92f` |
 | Made-up sample jobs replaced the owner's rate: he set $350 an hour and got a price at $240 | Reviewing agent, pricing a pine as a new owner | `b21f06e` |
 | He could get seven questions instead of five | Building agent, running the rules twice in a row like the server | `8ef32c5` |
 | A trim was charged $260 for a stump, and the customer's message didn't say so | Building agent, comparing the price with the message | `b42fe93` |
