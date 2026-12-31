@@ -34,8 +34,7 @@ First he enters his business and rates. Once the wires are cleared, the price fo
 
 ## How the AI is kept in check
 
-- It must return a fixed structure (`Reading` in `understand.py`). It never sees or sets a price.
-- Code drops an answer that is not on the list, or whose quoted words he didn't say. Then we ask him.
+- It must return a fixed structure (`Reading` in `understand.py`) and never sees or sets a price. Code drops an answer that is not on the list, or whose quoted words he didn't say. Then we ask him.
 - He sees the words behind each answer. What he taps wins over what the AI heard.
 - A failed call is tried twice more. His words stay saved, so he can try again or finish by tapping.
 - The saved responses were written by hand. The real model has read only a few jobs, and nothing would tell us if it got worse.
@@ -54,8 +53,7 @@ The image build (9 to 27) and type check (5 to 9) take the most. uv and side-by-
 
 | From merge to a running, checked version: 44 s | Time | |
 |---|---|---|
-| Checks: lint, format, types, tests | 16 s | measured |
-| Image: build and push, at the same time | 22 s | measured |
+| Lint, format, types and tests; the image is built and pushed at the same time | 16 s; 22 s | measured |
 | Deploy. No database migrations yet | 16 s | measured, dry run on GitHub's machine |
 | Health check | under 1 s; about 5 s on a real server | measured; estimated |
 | Rollback: re-run the deploy job of an older run | 15 s | measured, dry run on a branch |
@@ -63,12 +61,11 @@ The image build (9 to 27) and type check (5 to 9) take the most. uv and side-by-
 ## Amir's decisions
 
 - The product suggests a price. The AI tool had argued against it.
-- Voice in, at most five questions about what he didn't say, and the log fills itself. No new chore.
-- No WhatsApp agent for missed calls, and no invoices yet.
+- Voice in, at most five questions about what he didn't say, and the log fills itself. No WhatsApp agent, no invoices yet.
 
 ## Tools and review log
 
-Claude Code did the work as separate agents: product, screens, review, pipeline, and one that teaches Amir the code. Others helped with the PRD and the decision table.
+Claude Code did the work as separate agents: product, screens, review, pipeline, and one that teaches Amir the code.
 
 | What the AI got wrong | How it was caught | Fix |
 |---|---|---|
