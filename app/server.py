@@ -165,13 +165,15 @@ def describe_job(job: dict[str, Any], owner_id: str, problem: str | None = None)
         question = {**FACTORS[name], "number": number, "total": len(chosen)}
 
     ready = question is None and wires_are_cleared(answers, job["utility_called"])
-    past_jobs = [past for past in storage.load_jobs(owner_id) if past["actual_hours"] is not None]
+    # Only his own finished jobs count. The made-up samples must never change his price.
+    own_jobs = [saved for saved in storage.load_jobs(owner_id) if not saved["is_sample"]]
+    past_jobs = [saved for saved in own_jobs if saved["actual_hours"] is not None]
     return {
         **job,
         "problem": problem,
         "has_unread": bool(storage.load_unread_recordings(job["id"])),
         "question": question,
-        "warnings": warnings(answers),
+        "warnings": warnings(answers, job["utility_called"]),
         "options": price_options(answers, rates_of(owner_id), past_jobs) if ready else [],
     }
 

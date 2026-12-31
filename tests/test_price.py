@@ -45,6 +45,14 @@ def test_no_loader_where_only_people_fit():
     assert any("loader" in item for item in estimate(truck_fits, RATES, [], with_crane=False)["bring"])
 
 
+def test_rotten_tree_gets_a_lift_only_where_it_fits():
+    rotten = {**EASY, "trunk": "Rot, hollow or dead"}
+    lift = "Lift, so nobody climbs weak wood"
+    assert estimate(rotten, RATES, [], with_crane=False)["bring"] == ["Mats for the lawn", lift]
+    people_only = estimate({**rotten, "access": "People only"}, RATES, [], with_crane=False)
+    assert people_only["bring"] == ["One more ground worker"]
+
+
 def test_the_lines_add_up_to_the_price():
     result = estimate(OAK, RATES, past_jobs(3), with_crane=True)
     assert round(sum(line["hours"] for line in result["hour_lines"]), 1) == result["hours"]
@@ -71,6 +79,8 @@ def test_learns_from_three_similar_jobs():
     assert learn(EASY, 240, past_jobs(3)) == (1.5, 120)
     assert learn(EASY, 240, past_jobs(2)) == (1, 240)
     assert learn(EASY, 240, past_jobs(3, size="Up to 30 ft")) == (1, 240)
+    too_cheap = [{**past, "right_price": 100} for past in past_jobs(3)]  # less than its extras of $200
+    assert learn(EASY, 240, too_cheap) == (1, 240)
     assert prices(EASY, past_jobs(3)) == [1440]  # 8 hours x 1.5 x $120
 
 

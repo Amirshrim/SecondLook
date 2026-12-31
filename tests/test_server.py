@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from app import server, understand
 from app.understand import SAVED_RESPONSES, AIFailed, Reading
 
-OAK, PINE, OAK_ANSWERS = [saved["text"] for saved in SAVED_RESPONSES]
+OAK, PINE, OAK_ANSWERS, PINE_ANSWERS = [saved["text"] for saved in SAVED_RESPONSES]
 
 
 # A new phone on an empty database, with no AI key.
@@ -49,6 +49,15 @@ def test_customer_refusing_a_crane_does_not_close_the_question(phone):
     assert "crane" in job["chosen_questions"] and "crane" not in job["answers"]
 
 
+def test_pine_shows_the_price_with_and_without_a_crane(phone):
+    job = phone.post("/api/jobs", data={"text": PINE}).json()
+    job = phone.post(f"/api/jobs/{job['id']}/words", data={"text": PINE_ANSWERS}).json()
+    assert [(option["with_crane"], option["price"]) for option in job["options"]] == [
+        (True, 3620),
+        (False, 2600),
+    ]
+
+
 def test_changing_an_answer_cancels_the_agreed_price(phone):
     job = tap(phone, quoted_oak(phone), {"drag": "Short and flat"})
     assert job["price"] is None and job["options"][0]["hours"] == 12
@@ -76,6 +85,16 @@ def test_failed_ai_keeps_the_words_and_he_can_go_on(phone, monkeypatch):
     job = phone.post(f"/api/jobs/{job['id']}/read").json()
     assert job["tree"] == "red oak" and not job["has_unread"]
     assert job["answers"]["under"] == "Nothing"  # what he tapped is not replaced
+
+
+def test_an_unreadable_ai_reply_keeps_the_words(phone, monkeypatch):
+    def unreadable_reply(**_):
+        raise ValueError("not JSON")
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setattr(understand.openai_client().responses, "parse", unreadable_reply)
+    job = phone.post("/api/jobs", data={"text": OAK}).json()
+    assert "saved" in job["problem"] and job["has_unread"]
 
 
 def test_a_recording_without_a_key_is_kept(phone):
@@ -107,6 +126,12 @@ def test_bad_input_is_refused(phone):
 def test_his_own_rate_sets_the_price(phone):
     phone.put("/api/rates", json={"crew_hour": 350, "crane": 1500, "stump": 260, "haul": 200})
     assert "$5,100" in quoted_oak(phone)["quote"]
+
+
+def test_sample_jobs_never_change_his_price(phone):
+    phone.put("/api/rates", json={"crew_hour": 350, "crane": 1500, "stump": 260, "haul": 200})
+    job = tap(phone, quoted_oak(phone), {"size": "30 to 60 ft"})  # the same type and height as the samples
+    assert (job["options"][0]["hours"], job["options"][0]["crew_rate"]) == (11, 350)
 
 
 def test_another_phone_cannot_open_the_job(phone):

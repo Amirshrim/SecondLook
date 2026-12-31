@@ -7,7 +7,7 @@ from functools import cache
 from pathlib import Path
 
 from openai import OpenAI, OpenAIError
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from app.questions import FACTORS, keep_valid
 
@@ -61,7 +61,7 @@ def transcribe(audio: bytes, file_name: str) -> str:
         raise AIFailed("There is no AI key on this server, so it can't listen to recordings.")
     try:
         return openai_client().audio.transcriptions.create(model=VOICE_MODEL, file=(file_name, audio)).text
-    except OpenAIError as error:
+    except (OpenAIError, ValueError) as error:  # ValueError: the reply was not readable
         raise AIFailed("The AI is not answering right now.") from error
 
 
@@ -88,7 +88,7 @@ def ask_model(text: str, question_on_screen: str | None) -> Reading:
             input=f"Question on his screen: {question_on_screen or 'none'}\nHe said: {text}",
             text_format=Reading,
         )
-    except (OpenAIError, ValidationError) as error:
+    except (OpenAIError, ValueError) as error:  # ValueError: the reply was not in the shape we asked for
         raise AIFailed("The AI is not answering right now.") from error
     if response.output_parsed is None:  # the model refused to answer
         raise AIFailed("The AI could not read this.")

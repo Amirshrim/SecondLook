@@ -1,6 +1,6 @@
 [
   {
-    "title": "Oak by the house", "kind": "job",
+    "title": "Oak by the house", "answers_for": null,
     "text": "Taking out a red oak in the back yard, leans a little toward the house. Gate's 42, we'll drag it.",
     "response": {
       "tree": "red oak",
@@ -11,7 +11,7 @@
     }
   },
   {
-    "title": "Pine over a pool", "kind": "job",
+    "title": "Pine over a pool", "answers_for": null,
     "text": "Remove a pine over a pool enclosure and haul the debris. Homeowner wants it cheaper, so no crane.",
     "response": {
       "tree": "pine",
@@ -23,7 +23,7 @@
     }
   },
   {
-    "title": "Oak answers", "kind": "answers",
+    "title": "Oak answers", "answers_for": "red oak",
     "text": "About seventy feet, no wires. I wouldn't bring a crane. It's a 150 foot drag with a slope, and only people fit through the gate.",
     "response": {
       "tree": null,
@@ -33,6 +33,21 @@
         {"question": "crane", "answer": "No", "his_words": "I wouldn't bring a crane"},
         {"question": "drag", "answer": "Long and sloped", "his_words": "150 foot drag with a slope"},
         {"question": "access", "answer": "People only", "his_words": "only people fit through the gate"}
+      ]
+    }
+  },
+  {
+    "title": "Pine answers", "answers_for": "pine",
+    "text": "Sixty, seventy feet, no wires. I'd want a crane for this one. Short flat drag, and the truck gets right up to it. Leave the stump.",
+    "response": {
+      "tree": null,
+      "answers": [
+        {"question": "size", "answer": "60 to 80 ft", "his_words": "Sixty, seventy feet"},
+        {"question": "wires", "answer": "None", "his_words": "no wires"},
+        {"question": "crane", "answer": "Yes", "his_words": "I'd want a crane"},
+        {"question": "drag", "answer": "Short and flat", "his_words": "Short flat drag"},
+        {"question": "access", "answer": "Truck or loader", "his_words": "the truck gets right up to it"},
+        {"question": "stump", "answer": "No", "his_words": "Leave the stump"}
       ]
     }
   }
