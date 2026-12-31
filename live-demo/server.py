@@ -22,39 +22,38 @@ MODEL = "gpt-realtime-2.1-mini"
 PORT = 8100
 ORIGINS = [f"http://localhost:{PORT}", f"http://127.0.0.1:{PORT}"]  # no other website may use this connection
 HINTS = ["up", "down", "left", "right", "closer", "wider", "hold", "dark", "lost", "none"]
-FOUND = {
-    "type": "object",
-    "properties": {
-        "id": {"type": "string"},
-        "state": {"type": "string", "enum": ["ok", "half"]},
-        "label": {"type": "string"},
-        "note": {"type": "string"},
-    },
-    "required": ["id", "state", "label", "note"],
-}
-REPORT = {
-    "type": "function",
-    "name": "report",
-    "description": "Report what the newest picture shows.",
-    "parameters": {
+
+
+def report(ids):
+    """The form the model must fill. It can only name items that are still missing."""
+    text = {"type": "string"}
+    found = {
         "type": "object",
-        "properties": {"found": {"type": "array", "items": FOUND}, "hint": {"type": "string", "enum": HINTS}},
-        "required": ["found", "hint"],
-    },
-}
+        "properties": {
+            "id": {"type": "string", "enum": ids},
+            "state": {"type": "string", "enum": ["ok", "half"]},
+            "label": text,
+            "note": text,
+        },
+        "required": ["id", "state", "label", "note"],
+    }
+    return {
+        "type": "function",
+        "name": "report",
+        "description": "Report what the newest picture shows.",
+        "parameters": {
+            "type": "object",
+            "properties": {"found": {"type": "array", "items": found}, "hint": {"type": "string", "enum": HINTS}},
+            "required": ["found", "hint"],
+        },
+    }
 
 
-async def start(connection):
-    await connection.session.update(
-        session={"type": "realtime", "output_modalities": ["text"], "tools": [REPORT], "tool_choice": "required"}
-    )
-
-
-async def look(connection, prompt, picture):
+async def look(connection, prompt, ids, picture):
     """Shows the model one picture and returns its report. Old pictures are removed, so the cost doesn't grow."""
     content = [{"type": "input_text", "text": prompt}, {"type": "input_image", "image_url": picture}]
     await connection.conversation.item.create(item={"type": "message", "role": "user", "content": content})
-    await connection.response.create()
+    await connection.response.create(response={"output_modalities": ["text"], "tools": [report(ids)], "tool_choice": "required"})
     items = []
     async for event in connection:
         if event.type == "error":
@@ -84,11 +83,10 @@ async def live(page: WebSocket):
     await page.accept()
     try:
         async with AsyncOpenAI().realtime.connect(model=MODEL) as connection:
-            await start(connection)
             while True:
                 ask = await page.receive_json()
                 began = time.monotonic()
-                answer = await look(connection, ask["prompt"], ask["picture"])
+                answer = await look(connection, ask["prompt"], ask["ids"], ask["picture"])
                 print(f"{time.monotonic() - began:.1f}s", json.dumps(answer, ensure_ascii=False), flush=True)
                 await page.send_json(answer)
     except WebSocketDisconnect:
@@ -102,10 +100,9 @@ async def try_one(photo):
     picture = "data:image/jpeg;base64," + base64.b64encode(pathlib.Path(photo).read_bytes()).decode()
     prompt = "Report items this picture clearly shows. Items: size (a whole plant or tree); trunk (its stem or trunk)."
     async with AsyncOpenAI().realtime.connect(model=MODEL) as connection:
-        await start(connection)
         for _ in range(2):  # twice, to check that removing the old picture works
             began = time.monotonic()
-            print(await look(connection, prompt, picture), f"{time.monotonic() - began:.1f}s")
+            print(await look(connection, prompt, ["size", "trunk"], picture), f"{time.monotonic() - began:.1f}s")
 
 
 if __name__ == "__main__":

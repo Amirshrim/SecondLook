@@ -283,6 +283,7 @@ const sampleReady = window.claude?.use?.('sample').catch(() => null) ?? Promise.
 let sample = null;
 const PROMPT = (missing, target) => `You guide ${subject.guides}. You see one frame from their phone.
 Still missing: ${missing.map((i) => `${i.id} (${i.hint})`).join('; ')}.
+Use only these ids, exactly as written: ${missing.map((i) => i.id).join(', ')}.
 Report an item ONLY if this frame clearly shows it. state "ok" = clear, "half" = seen but uncertain.
 Never report that there are no wires or cables; one frame cannot prove that. Give sizes as "about".
 They were just asked to show: ${target.hint}. "hint" is what would help them show that:
@@ -306,14 +307,14 @@ function openLiveModel() {
     socket.onopen = done; socket.onerror = () => fail(new Error('no server'));
   });
 }
-async function askLiveModel(prompt, frame, signal) {
+async function askLiveModel(prompt, ids, frame, signal) {
   if (socket?.readyState !== WebSocket.OPEN) await openLiveModel();
   const picture = await new Promise((done) => { const f = new FileReader(); f.onload = () => done(f.result); f.readAsDataURL(frame); });
   return new Promise((done, fail) => {
     socket.onmessage = (e) => done(JSON.parse(e.data));
     socket.onclose = () => fail(new Error('the live model stopped'));
     signal.onabort = () => { socket.close(); fail(new Error('stopped')); };
-    socket.send(JSON.stringify({ prompt, picture }));
+    socket.send(JSON.stringify({ prompt, ids, picture }));
   });
 }
 // An iPhone near the Mac can be its camera; use it when it is there
@@ -391,7 +392,7 @@ async function lookOnce() {
   c.width = v.videoWidth * k; c.height = v.videoHeight * k; c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
   const frame = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.75));
   try {
-    const out = onMac ? await askLiveModel(PROMPT(missing, target), frame, me.stop.signal) : await sample.json(PROMPT(missing, target), { images: [frame], modelTier: 'default', cache: false, signal: me.stop.signal });
+    const out = onMac ? await askLiveModel(PROMPT(missing, target), missing.map((i) => i.id), frame, me.stop.signal) : await sample.json(PROMPT(missing, target), { images: [frame], modelTier: 'default', cache: false, signal: me.stop.signal });
     if (live !== me) return;
     me.errors = 0;
     let answer = '';
