@@ -1,4 +1,6 @@
-# Runs on GitHub after every push: checks the code, builds the image, and rehearses the deployment.
+# Runs on GitHub after every push, in five stages:
+# 1. CI  2. Build and push  3. Deploy  4. Health check  5. Rollback
+# Stages 3 to 5 use a mock server: a temporary machine of GitHub's that is deleted at the end. Nothing goes live.
 name: Pipeline
 on: push
 
@@ -8,6 +10,7 @@ env:
 jobs:
   # Is the code correct?
   checks:
+    name: 1. CI
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -27,8 +30,9 @@ jobs:
       - name: Tests
         run: uv run pytest
 
-  # Builds the image and saves it in GitHub's registry. Runs next to the checks, to save time.
+  # Builds the image and saves it in GitHub's registry. Runs next to stage 1, to save time.
   image:
+    name: 2. Build and push
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     # This job may read the code and use the registry, nothing else.
@@ -44,10 +48,9 @@ jobs:
           echo "${{ github.token }}" | docker login ghcr.io --username ${{ github.actor }} --password-stdin
           docker push ghcr.io/amirshrim/secondlook:$VERSION
 
-  # A dry run: starts the saved image with the production settings, but on GitHub's temporary machine.
-  # For a real server, point DOCKER_HOST and DOMAIN at it and run this job only for the main branch.
-  # To go back to an older version, open its run on GitHub and re-run this job.
-  deploy:
+  # Stages 3 to 5 are one job, because they need the same machine.
+  mock-server:
+    name: 3-5. Deploy, health check, rollback (mock server)
     needs: [checks, image]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -64,18 +67,24 @@ jobs:
         working-directory: deploy
     steps:
       - uses: actions/checkout@v7
-      - name: Download image
+      # A real server already runs the previous version, so the mock one starts with it too.
+      - name: Prepare the mock server
         run: |
           echo "${{ github.token }}" | docker login ghcr.io --username ${{ github.actor }} --password-stdin
-          docker compose pull
-      - name: Start new version
-        run: docker compose up --detach --wait
-      # --insecure, because localhost can't have a public certificate.
-      - name: Health check
+          VERSION=last-good docker compose up --quiet-pull --detach --wait
+      # The new version creates any missing database tables when it starts. There are no other migrations yet.
+      - name: 3. Deploy
+        run: docker compose up --quiet-pull --detach --wait
+      # Loads the rates and questions over https, as the phone does. --insecure: localhost has no public certificate.
+      - name: 4. Health check
         run: curl --fail --insecure --retry 5 --retry-all-errors https://$DOMAIN:$HTTPS_PORT/api/start
+      # Rehearsed every time, so we know it works. On a real server it would run only after a failure.
+      - name: 5. Rollback
+        run: VERSION=last-good docker compose up --detach --wait
       - name: Show the server logs if something failed
         if: failure()
         run: docker compose logs
-      # If the next version fails, this is the one to go back to.
+      # The next run will go back to this version if it has to.
       - name: Remember this as the last good version
+        if: github.ref_name == 'main'
         run: docker buildx imagetools create --tag ghcr.io/amirshrim/secondlook:last-good ghcr.io/amirshrim/secondlook:$VERSION
