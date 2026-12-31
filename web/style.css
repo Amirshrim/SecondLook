@@ -198,14 +198,33 @@ button:disabled {
   text-underline-offset: 4px;
 }
 
-/* --- The menu at the bottom --- */
+/* --- The top of the page, and the menu at the bottom --- */
+
+header {
+  display: flex;
+  justify-content: space-between;
+}
+
+header button {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  background: none;
+  font-size: 16px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+#open-business {
+  margin-left: auto;
+}
 
 nav {
   position: fixed;
   inset: auto 0 0;
   z-index: 2;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 150px));
+  grid-template-columns: repeat(2, minmax(0, 200px));
   justify-content: center;
   height: var(--menu-height);
   background: var(--light);
@@ -231,13 +250,14 @@ nav svg {
   stroke-linejoin: round;
 }
 
-nav [data-goto="home"] svg {
-  border-radius: 50%;
+/* The window he is in. */
+nav [aria-current="true"] svg {
+  border-radius: 12px;
   background: var(--bark);
   stroke: var(--light);
 }
 
-nav [aria-current="page"] {
+nav [aria-current="true"] {
   text-decoration: underline;
   text-decoration-thickness: 3px;
   text-underline-offset: 4px;
@@ -439,9 +459,18 @@ mark {
   flex: none;
 }
 
-.learned {
+.learned,
+.rows > .line {
   padding: 14px 18px;
   font-weight: 700;
+}
+
+.rows > .line + .line {
+  border-top: 2px solid var(--wood);
+}
+
+.rows > .line span:first-child {
+  font-weight: 400;
 }
 
 #bring {
@@ -776,9 +805,9 @@ input[type="file"] {
   }
 }
 
-/* --- One job in the log --- */
+/* --- One project --- */
 
-#log-jobs button {
+#project-cards button {
   display: grid;
   grid-template-columns: 54px 1fr;
   gap: 14px;
@@ -788,11 +817,11 @@ input[type="file"] {
   text-align: left;
 }
 
-#log-jobs .ring {
+#project-cards .ring {
   stroke-width: 1px;
 }
 
-#log-jobs .ring.done {
+#project-cards .ring.done {
   stroke-width: 2px;
 }
 

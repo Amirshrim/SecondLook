@@ -9,6 +9,7 @@ let settings; // his business, his rates, questions and examples, loaded once wh
 let job; // the job on the screen
 let withCrane; // the price he picked when there are two: true, false, or undefined before he picks
 let priceOnScreen = 0; // the next price counts up or down from this one
+let isRecord = false; // true when he opened this job from Projects, not as the quote he works on now
 let nextQuestionTimer; // opens the next question after a short pause
 let quoteFile; // the PDF of the quote on the screen, ready to send
 
@@ -48,14 +49,22 @@ function makeTrunk(done) {
   return trunk;
 }
 
-// Shows one screen, and marks its place in the menu.
+// Remembers which job is the current quote, also after he closes the page.
+const currentQuote = {
+  read: () => localStorage.getItem("current-quote"),
+  save: (id) => localStorage.setItem("current-quote", id),
+  forget: () => localStorage.removeItem("current-quote"),
+};
+
+// Shows one screen, and marks which of the two windows it belongs to.
 function showScreen(id) {
   clearTimeout(nextQuestionTimer);
   const isNew = find(id).hidden;
   for (const section of document.querySelectorAll("main section")) section.hidden = section.id !== id;
-  for (const button of document.querySelectorAll("nav button")) {
-    button.setAttribute("aria-current", button.dataset.goto === id ? "page" : "false");
-  }
+  const isProjects = id === "projects" || (id === "quote" && isRecord);
+  find("projects-window").setAttribute("aria-current", isProjects);
+  find("quote-window").setAttribute("aria-current", !isProjects && id !== "business");
+  find("new-quote").hidden = id === "home" || id === "business";
   if (isNew) window.scrollTo(0, 0);
 }
 
@@ -132,7 +141,7 @@ async function send(method, address, body, tryAgain) {
       body: isForm || !body ? body : JSON.stringify(body),
     });
     if (response.status >= 500) {
-      notify("The server had a problem. Check Jobs, because it may be saved. If not, try again.", { tryAgain });
+      notify("The server had a problem. Check Projects, because it may be saved. If not, try again.", { tryAgain });
       return null;
     }
     const answer = await response.json();
@@ -281,8 +290,23 @@ function showExamples(place, answersFor) {
 
 // --- The screens ---
 
+// Opens the window of the current quote: where he left it, or a new one.
+async function showQuoteWindow() {
+  isRecord = false;
+  const id = currentQuote.read();
+  const isOpened = id && (await sendJob("GET", `/api/jobs/${id}`));
+  if (!isOpened) showHome();
+}
+
+// Starts a new quote. The one before it stays in Projects.
+function startNewQuote() {
+  currentQuote.forget();
+  showHome();
+}
+
 function showHome() {
   job = null;
+  isRecord = false;
   showExamples("examples", null);
   showScreen("home");
 }
@@ -297,13 +321,15 @@ function showJob(newJob) {
   job = newJob;
   if (job.price) return showQuote();
 
+  isRecord = false; // a job without a price is something he works on now
+  currentQuote.save(job.id);
   const option = chosenOption();
   const open = job.chosen_questions.filter((id) => !(id in job.answers));
   const action = job.answers.job === "Trim" ? "Trim" : "Remove";
   find("job-name").textContent = `${job.answers.job ? action : "Look at"} the ${job.tree || "tree"}`;
   find("job-trunk").replaceChildren(makeTrunk(job.question ? 7 - Math.min(open.length || 7, 7) : 7));
   showLivePrice(option, open.length);
-  showSaid();
+  showSaid(find("said"));
   showCraneChoice();
   showRows(option);
   find("bring").replaceChildren(...(option?.bring ?? []).map((item) => make("li", item)));
@@ -363,7 +389,7 @@ function countTo(place, price) {
 }
 
 // Shows what he said, with the words that became answers marked.
-function showSaid() {
+function showSaid(place) {
   let rest = job.said.join(" ");
   const pieces = [];
   const position = (words) => rest.toLowerCase().indexOf(words.toLowerCase());
@@ -374,8 +400,8 @@ function showSaid() {
     pieces.push(rest.slice(0, start), make("mark", rest.slice(start, start + words.length)));
     rest = rest.slice(start + words.length);
   }
-  find("said").hidden = job.said.length === 0;
-  find("said").replaceChildren("“", ...pieces, rest, "”");
+  place.hidden = job.said.length === 0;
+  place.replaceChildren("“", ...pieces, rest, "”");
 }
 
 // Shows both prices side by side, once he was asked about a crane.
@@ -530,11 +556,31 @@ function showQuote() {
   if (job.has_quote) loadQuoteFile();
   find("change-quote").hidden = isFinished;
   find("how-did-it-go").hidden = isFinished;
-  find("result-text").textContent = isFinished ? describeResult(job) : "";
+  find("quote-title").textContent = isRecord ? describeName(job) : "Quote for the customer";
+  find("record").hidden = !isRecord;
+  if (isRecord) showRecord();
   showScreen("quote");
   if (!job.has_quote && !isFinished) {
     notify("This job has no PDF yet. Tap Change the price or an answer, and agree to the price again.");
   }
+}
+
+// Shows everything that was saved about a project: how it went, his words and his answers.
+function showRecord() {
+  const afterTheJob = (value) => (job.actual_hours === null ? "Not filled in yet" : value);
+  find("record-result").replaceChildren(
+    makeLine("Date", describeDay(job)),
+    makeLine("Your price", dollars(job.price)),
+    makeLine("The right price", afterTheJob(dollars(job.right_price ?? 0))),
+    makeLine("Hours I expected", job.hours),
+    makeLine("Hours it took", afterTheJob(job.actual_hours)),
+  );
+  showSaid(find("record-said"));
+  find("record-said").previousElementSibling.hidden = job.said.length === 0; // the title
+  const answered = settings.factors.filter((factor) => factor.id in job.answers);
+  find("record-answers").replaceChildren(
+    ...answered.map((factor) => makeLine(factor.label, job.answers[factor.id])),
+  );
 }
 
 const quoteAddress = () => `/api/jobs/${job.id}/quote.pdf`;
@@ -569,29 +615,38 @@ async function sendQuote() {
 const describeResult = (done) =>
   `Quoted ${done.hours} hours, took ${done.actual_hours}. Right price: ${dollars(done.right_price)}.`;
 
-// Shows all his jobs. Tapping one opens it where he left it. Returns true if it worked.
-async function showLog() {
-  const jobs = await send("GET", "/api/jobs", null, showLog);
+const describeName = (saved) => [saved.customer, saved.tree || "tree"].filter(Boolean).join(", ");
+
+// Writes the day a job was saved, such as "Dec 31". The server saves the time in UTC.
+function describeDay(saved) {
+  const date = new Date(saved.created_at.replace(" ", "T") + "Z");
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+// Opens the window with every project. Returns true if it worked.
+async function showProjects() {
+  const jobs = await send("GET", "/api/jobs", null, showProjects);
   if (!jobs) return false;
-  find("log-jobs").replaceChildren(...jobs.map(makeJobCard));
-  showScreen("log");
+  find("project-cards").replaceChildren(...jobs.map(makeProjectCard));
+  showScreen("projects");
   return true;
 }
 
-// Builds one job of the log. The rings show how far it got: draft, quoted, finished.
-function makeJobCard(saved) {
+// Builds one project. A draft opens in the quote window, and the others open as a record. The rings show how far it got: draft, quoted, finished.
+function makeProjectCard(saved) {
   const isFinished = saved.actual_hours !== null;
   let status = "Not finished. Tap to go on.";
   if (saved.price) status = "Quoted. How did it go?";
   if (isFinished) status = describeResult(saved);
-  const card = makeButton("", () => sendJob("GET", `/api/jobs/${saved.id}`));
+  const open = () => {
+    isRecord = true;
+    sendJob("GET", `/api/jobs/${saved.id}`);
+  };
+  const card = makeButton("", open);
   const text = make("span", "");
-  const name = [saved.customer, saved.tree || "tree"].filter(Boolean).join(", ");
-  const date = new Date(saved.created_at.replace(" ", "T") + "Z"); // the server saves the time in UTC
-  const day = date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   text.append(
-    makeLine(name, saved.price ? dollars(saved.price) : "Draft"),
-    make("span", day, "small"),
+    makeLine(describeName(saved), saved.price ? dollars(saved.price) : "Draft"),
+    make("span", describeDay(saved), "small"),
     make("span", status, isFinished ? "small" : "warning"),
   );
   card.append(makeTrunk(isFinished ? 7 : saved.price ? 4 : 1), text);
@@ -656,8 +711,8 @@ async function saveLogo(logo) {
   if (business) finishBusiness();
 }
 
-function finishBusiness() {
-  showHome();
+async function finishBusiness() {
+  await showQuoteWindow();
   notify("Saved. Your next quote uses it.", { isGood: true });
 }
 
@@ -671,11 +726,16 @@ for (const input of document.querySelectorAll(".money")) {
   input.addEventListener("change", () => writeNumber(input, readNumber(input) || 0));
 }
 
-const screens = { home: showHome, log: showLog, business: showBusiness };
-for (const button of document.querySelectorAll("[data-goto]")) {
-  button.onclick = () => {
+const screens = {
+  "quote-window": showQuoteWindow,
+  "projects-window": showProjects,
+  "new-quote": startNewQuote,
+  "open-business": showBusiness,
+};
+for (const [id, open] of Object.entries(screens)) {
+  find(id).onclick = () => {
     notify();
-    screens[button.dataset.goto]();
+    open();
   };
 }
 
@@ -737,14 +797,15 @@ find("result-form").onsubmit = async (event) => {
   event.preventDefault();
   find("result").close();
   if (!(await sendJob("POST", `/api/jobs/${job.id}/result`, readForm(event.target)))) return;
-  if (await showLog()) notify("Saved. After three finished jobs like this one, your prices follow your real numbers.", { isGood: true });
+  if (currentQuote.read() === String(job.id)) currentQuote.forget(); // it is done, so the next quote is a new one
+  if (await showProjects()) notify("Saved. After three finished jobs like this one, your prices follow your real numbers.", { isGood: true });
 };
 
-// Opens the page: the first time he tells us about his business and rates, after that he can record right away.
+// Opens the page: the first time he tells us about his business and rates, after that he goes on with his quote.
 async function openPage() {
   settings = await send("GET", "/api/start", null, openPage);
   if (!settings) return;
-  if (settings.business && settings.rates_are_set) showHome();
+  if (settings.business && settings.rates_are_set) showQuoteWindow();
   else showBusiness();
 }
 
