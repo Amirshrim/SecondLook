@@ -104,10 +104,12 @@ def draw_quote(
     note: str,
 ) -> bytes:
     pdf = FPDF(format="Letter")
-    pdf.set_margins(18, 16)
+    pdf.set_margins(18, 14)
+    pdf.set_auto_page_break(True, margin=10)  # long texts still fit on one page
     pdf.set_title(f"Quote {number}")
     pdf.add_font("Open Sans", "", FONTS / "OpenSans-Regular.ttf")
     pdf.add_font("Open Sans", "B", FONTS / "OpenSans-Bold.ttf")
+    pdf.set_text_shaping(True)  # writes Hebrew and Arabic names in the right direction
     pdf.set_draw_color(*LINE)
     pdf.add_page()
 
@@ -124,9 +126,6 @@ def draw_quote(
                 write_row(pdf, (line["what"], "1", money(line["price"]), money(line["price"])))
         pdf.ln(5)
 
-    # The total, the notes and the footer stay together, so the total is never cut between two pages.
-    if pdf.will_page_break(75):
-        pdf.add_page()
     tax, total = add_tax(price, business["tax_percent"])
     if tax:
         write(pdf, f"Subtotal: {money(price)}", align="R")

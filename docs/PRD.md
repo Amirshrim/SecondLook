@@ -35,7 +35,7 @@ T1 is the solo owner in Ohio, T2 the owner of an 8-person company in North Carol
 | **1. Record the job by voice, or type it.** Big buttons, no sign-up | "Big buttons. I'm not typing paragraphs." (T1 08:23). Voice, no sign-up: *assumption* |
 | **2. Ask up to five follow-up questions, answered by voice or a tap:** tree size, wires, what's under it, crane, drag, access, rot | T1's list (07:50), plus wires (T1 08:49); "Five questions" (T2 06:39). Size, order and skipping: *assumption* |
 | **3. Give a price, the hours and what to bring** from the answers, his own hourly rate and past jobs. He agrees or changes it | T2 wants "crew-hours, equipment" when bidding (06:39). Suggesting a price, and the hours: *assumption* |
-| **4. A clear quote for the customer:** says if stump and hauling are included. Removals add "price assumes sound wood" | "I thought that included the stump" (T1 05:23); the cavity (T1 02:56). Sound-wood line: *assumption* |
+| **4. A PDF quote in his business's name:** stump and hauling in or out, tax, terms. Removals add "price assumes sound wood" | "I thought that included the stump" (T1 05:23); the cavity (T1 02:56). Sound-wood line, PDF, tax and terms: *assumption* |
 | **5. A log that fills itself and learns.** After the job he enters the hours and the right price | "what it actually took, so we learn" (T2 06:39). How it learns: *assumption* |
 
 | Won't have | Why |
@@ -47,13 +47,13 @@ T1 is the solo owner in Ohio, T2 the owner of an 8-person company in North Carol
 
 ## 4. The core workflow
 
-1. The first time only, he sets his crew's hourly rate. He can change it later. No sign-up; a cookie recognizes his phone.
+1. The first time only, he sets up his business: name, phone, logo, sales tax, usual terms, how long a quote is good for, and his crew's hourly rate. He can change it later. No sign-up; a cookie recognizes his phone.
 2. He records the job with one big button: "Red oak, back yard, leans a little toward the house. Gate's 42, we'll drag it."
 3. AI turns the recording into fixed fields. Code drops any answer that is not on the list. He sees what was understood and corrects it.
 4. The decision table asks what he left out. For the oak: size, wires, crane, drag, access. "We'll drag it" doesn't say how far. "The customer doesn't want a crane" doesn't close the crane question (T2 01:36). A trim gets only size and wires.
 5. He answers by voice, or taps yes, no or a listed answer. Two more ask if the stump and hauling are included.
 6. He gets a price, the hours, and what to bring, such as a ladder, a mini loader or a crane. The tree's size sets the starting hours, each risky answer adds more, and code multiplies by his crew rate. He sees every line. Unless he rules out a crane, he sees the price both ways. There is no price until he says there are no wires, or that he called the utility.
-7. He agrees or changes the number, and the quote goes to the customer from his phone. The job saves itself to the log.
+7. He agrees or changes the number and adds the customer's name. The app makes a PDF quote in his business's name, with items, tax, total and terms, and he sends it from his phone. A crane is listed without its cost, because one homeowner wanted it dropped to save money (T2 01:36). The job saves itself to the log.
 8. After the job, he enters how many hours it took and what the right price was (one tap if it was right).
 9. The product learns from that. If his past jobs of the same type and size ran 20% over, the next one gets 20% more hours. It needs at least three such jobs, and he sees that line too. The prices he says were right also correct his crew rate.
 
@@ -61,7 +61,7 @@ T1 is the solo owner in Ohio, T2 the owner of an 8-person company in North Carol
 
 **When the model fails,** the recording is kept and retried, and he can answer the same questions by tapping.
 
-**What we don't promise:** "You can't see inside a tree." (T1 04:01). The drag question targets what he missed on the oak. The cavity could still surprise him, but the customer was told in advance. The price is an estimate. Starting rates, such as $240 an hour for a crew and $1,500 for a crane, come from ArboStar's worked examples plus a 20% margin, not from market prices. The hours are our own guess, and so is the way it learns. $240 may be low, so he sets his own rate first and can change everything.
+**What we don't promise:** "You can't see inside a tree." (T1 04:01). The drag question targets what he missed on the oak. The cavity could still surprise him, but the customer was told in advance. The price is an estimate. Starting rates, such as $240 an hour for a crew and $1,500 for a crane, come from ArboStar's worked examples plus a 20% margin, not from market prices. The hours are our own guess, and so is the way it learns. $240 may be low, so he sets his own rate first.
 
 ## 5. Price and the first ten customers
 

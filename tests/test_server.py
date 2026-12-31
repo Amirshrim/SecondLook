@@ -71,6 +71,19 @@ def test_the_quote_is_a_pdf_and_keeps_its_number_when_changed(phone):
     assert storage.load_quote(job["id"] + 1)["number"] == 2
 
 
+def test_a_quote_with_long_texts_fits_on_one_page(phone):
+    long_name = "Tall Oak Tree Care and Land Clearing Company of North Ohio"
+    phone.put(
+        "/api/business",
+        json={**BUSINESS, "name": long_name, "tax_percent": 7.25, "terms": "Long terms. " * 24},
+    )
+    picture = BytesIO()
+    Image.new("RGB", (100, 100)).save(picture, "PNG")
+    phone.put("/api/business/logo", files={"logo": picture.getvalue()})
+    job = quoted_oak(phone)
+    assert b"/Count 1\n" in storage.load_quote(job["id"])["pdf"]
+
+
 def test_no_quote_without_a_customer_or_a_business(phone):
     job = tap(phone, quoted_oak(phone), {})
     assert agree(phone, job, 3560, customer=" ").status_code == 422
