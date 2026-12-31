@@ -27,7 +27,7 @@ He sets his crew's hourly rate once. The AI picks answers from the table, and co
 | `app/storage.py`, `app/schema.sql` | Python, SQL | Saves and loads; the three tables |
 | `app/decision_table.json` | JSON | Questions, answers, hours, warnings, equipment, starting rates. To change one, edit only this file |
 | `app/saved_responses.json`, `app/sample_jobs.json` | JSON | AI responses for running without a key; made-up jobs that fill the log and never affect a price |
-| `web/index.html`, `web/style.css`, `web/app.js` | HTML, CSS, JavaScript | The screens, how they look, and what the buttons do |
+| `web/index.html`, `web/style.css`, `web/app.js` | HTML, CSS, JavaScript | The screens, how they look (with the title font), and what the buttons do |
 | `tests/` | Python | Questions, price and quote, and the whole workflow |
 | `pyproject.toml`, `uv.lock` | TOML | The packages and their exact versions |
 | `.github/workflows/pipeline.yml` | YAML | What runs on every push |

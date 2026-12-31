@@ -1,12 +1,24 @@
-/* High contrast and big buttons: he reads this in the sun, with gloves on. */
+/* The look is a cut tree trunk: honey-coloured wood, dark bark, and a ring for every answer.
+   High contrast and big buttons: he reads this in the sun, with gloves on. */
+
+/* The carved letters of the titles. The font is free to use (SIL Open Font License). */
+@font-face {
+  font-family: "Alfa Slab One";
+  src: url("alfa-slab-one.woff2") format("woff2");
+  font-display: swap;
+}
+
 :root {
-  --ink: #17211b;
-  --muted: #55625a;
-  --paper: #f6f4ec;
-  --card: #ffffff;
-  --line: #c9cdc2;
-  --green: #1f5a37;
-  --alert: #a63a0a;
+  --bark: #2b1509;
+  --honey: #f2ae49;
+  --wood: #f8d79b;
+  --light: #ffe9c2;
+  --ring: #7a3f12;
+  --faint-ring: #d69a4e;
+  --muted: #5a3414;
+  --green: #174f2e;
+  --alert: #9c2a06;
+  --title-font: "Alfa Slab One", Rockwell, serif;
 }
 
 * {
@@ -17,12 +29,15 @@
   display: none !important;
 }
 
+/* --- The page and its text --- */
+
 body {
   max-width: 520px;
   margin: 0 auto;
-  padding: 0 16px 48px;
-  background: var(--paper);
-  color: var(--ink);
+  padding: 0 20px 48px;
+  overflow-x: clip;
+  background: var(--honey);
+  color: var(--bark);
   font: 18px/1.45 system-ui, sans-serif;
 }
 
@@ -30,37 +45,90 @@ header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 0;
-  border-bottom: 2px solid var(--ink);
+  padding: 4px 0;
 }
 
 nav {
   display: flex;
-}
-
-nav button {
-  width: auto;
-  min-height: 48px;
-  margin: 0;
-  padding: 0 10px;
-  border: 0;
-  background: none;
+  margin-right: -10px;
 }
 
 h1 {
-  margin: 20px 0 8px;
-  font-size: 28px;
-  line-height: 1.2;
+  margin: 16px 0 10px;
+  font: 32px/1.12 var(--title-font);
+  text-wrap: balance;
 }
 
 h2 {
-  margin: 28px 0 8px;
-  font-size: 20px;
+  margin: 36px 0 8px;
+  font: 22px/1.2 var(--title-font);
 }
 
 p {
   margin: 0 0 12px;
+  text-wrap: pretty;
 }
+
+/* --- The trunk --- */
+
+.trunk {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.bark {
+  fill: var(--bark);
+}
+
+.wood {
+  fill: var(--wood);
+}
+
+.ring {
+  fill: none;
+  stroke: var(--faint-ring);
+  stroke-width: 2px;
+  transition: stroke 0.5s, stroke-width 0.5s;
+}
+
+.ring.done {
+  stroke: var(--ring);
+  stroke-width: 5px;
+}
+
+/* On a question it is small, and shows how far he got. */
+#question .trunk {
+  width: 190px;
+  margin: 0 auto 12px;
+}
+
+/* A trunk with something in its middle: the record button, or the price. */
+.on-trunk {
+  display: grid;
+  place-items: center;
+  margin: 16px 0;
+}
+
+.on-trunk > * {
+  grid-area: 1 / 1;
+}
+
+#suggestion p {
+  margin: 0;
+  padding: 14px 20px;
+  border-radius: 16px;
+  background: var(--bark);
+  color: var(--light);
+  text-align: center;
+}
+
+#suggested-price {
+  display: block;
+  font: 50px/1.1 var(--title-font);
+}
+
+/* --- Buttons --- */
 
 button,
 .main {
@@ -68,55 +136,122 @@ button,
   width: 100%;
   min-height: 60px;
   margin: 10px 0;
-  padding: 12px 16px;
-  border: 2px solid var(--ink);
-  border-radius: 8px;
-  background: var(--card);
-  color: var(--ink);
+  padding: 12px 22px;
+  border: 0;
+  border-radius: 30px;
+  background: var(--light);
+  color: var(--bark);
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
   text-align: left;
+  touch-action: manipulation;
 }
 
 .main {
-  border-color: var(--green);
   background: var(--green);
   color: #ffffff;
   text-align: center;
   text-decoration: none;
 }
 
+button:active,
+.main:active {
+  transform: scale(0.97);
+}
+
 button:disabled {
   opacity: 0.5;
 }
 
+:focus-visible {
+  outline: 4px solid var(--bark);
+  outline-offset: 3px;
+}
+
+nav button {
+  width: auto;
+  margin: 0;
+  padding: 0 10px;
+  background: none;
+}
+
+/* The whole trunk is the record button. "relative" keeps it above the wood while the wood moves. */
 #record-button {
-  min-height: 130px;
-  font-size: 26px;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0 25%;
+  border-radius: 50%;
+  background: none;
+  font: 34px/1.15 var(--title-font);
+  text-align: center;
+}
+
+/* Only the wood moves while recording, so the button stays easy to hit. */
+.trunk:has(+ .recording) {
+  animation: breathe 1.1s ease-in-out infinite alternate;
 }
 
 #record-button.recording {
-  border-color: var(--alert);
+  color: var(--alert);
+  font-size: 27px;
+}
+
+@keyframes breathe {
+  to {
+    transform: scale(1.05);
+  }
+}
+
+/* On a question the trunk is already at the top, so recording is a plain button. */
+#question:not([hidden]) ~ #speak .trunk {
+  display: none;
+}
+
+#question:not([hidden]) ~ #speak #record-button {
+  padding: 12px 22px;
+  border-radius: 30px;
+  background: var(--bark);
+  color: var(--light);
+  font: inherit;
+  font-weight: 700;
+}
+
+#question:not([hidden]) ~ #speak #record-button.recording {
   background: var(--alert);
 }
 
-#notice,
-#warnings li {
+/* --- Messages and warnings --- */
+
+#notice {
   margin: 12px 0;
-  padding: 12px;
-  border-left: 6px solid var(--alert);
-  background: var(--card);
+  padding: 14px 20px;
+  border-radius: 20px;
+  background: var(--alert);
+  color: var(--light);
+  font-weight: 600;
 }
 
 #warnings {
   margin: 0;
   padding: 0;
+  border-bottom: 2px solid var(--bark);
   list-style: none;
+  font-weight: 700;
 }
+
+#warnings li {
+  padding: 12px 0;
+  border-top: 2px solid var(--bark);
+}
+
+/* --- Forms --- */
 
 label {
   display: block;
   margin: 14px 0;
+  font-weight: 600;
 }
 
 input,
@@ -124,51 +259,85 @@ select,
 textarea {
   display: block;
   width: 100%;
-  min-height: 52px;
-  margin-top: 4px;
-  padding: 10px;
-  border: 2px solid var(--line);
-  border-radius: 8px;
-  background: var(--card);
-  color: var(--ink);
+  min-height: 56px;
+  margin-top: 6px;
+  padding: 10px 16px;
+  border: 2px solid var(--bark);
+  border-radius: 28px;
+  background: var(--light);
+  color: var(--bark);
   font: inherit;
+  font-weight: 400;
 }
 
 summary {
-  padding: 14px 0;
+  padding: 16px 0;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Each answer is one row: its name on the left and the menu on the right. */
+#heard label {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  align-items: center;
+  gap: 0 12px;
+}
+
+#heard .small {
+  grid-column: 2;
+}
+
+/* --- Cards: a price, a quote, a job in the log --- */
+
+.option,
+#log-jobs button,
+#quote-text {
+  padding: 16px 20px;
+  border-radius: 24px;
+  background: var(--light);
 }
 
 .option {
   font-weight: 400;
 }
 
-.option[aria-pressed="true"] {
-  border-color: var(--green);
-  box-shadow: inset 0 0 0 2px var(--green);
-}
-
-.big-price {
-  display: block;
-  font-size: 34px;
-  font-weight: 700;
+/* The outline matters only when there are two prices to choose from. */
+.option[aria-pressed="true"]:not(:only-child) {
+  box-shadow: 0 0 0 4px var(--green);
 }
 
 .line {
   display: flex;
   justify-content: space-between;
   gap: 12px;
+  padding: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* With two prices, the first line of each card is its title. */
+.option:not(:only-child) .line:first-child {
+  font-size: 22px;
+  font-weight: 700;
 }
 
 .small {
   display: block;
+  margin-top: 4px;
   color: var(--muted);
   font-size: 16px;
+  font-weight: 400;
 }
 
 #quote-text {
-  padding: 16px;
-  border: 2px solid var(--line);
-  border-radius: 8px;
-  background: var(--card);
   white-space: pre-line;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
 }
