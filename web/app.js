@@ -386,15 +386,16 @@ find("business-form").onsubmit = async (event) => {
   event.preventDefault();
   const form = event.target;
   const tryAgain = () => form.requestSubmit();
-  let business = await send("PUT", "/api/business", readForm(form), tryAgain);
-  const logo = form.elements.logo.files[0];
-  if (business && logo) {
-    const picture = new FormData();
-    picture.append("logo", logo);
-    business = await send("PUT", "/api/business/logo", picture, tryAgain);
-  }
+  const business = await send("PUT", "/api/business", readForm(form), tryAgain);
   if (!business) return;
   settings.business = business;
+  const logo = form.elements.logo.files[0];
+  if (logo) {
+    const picture = new FormData();
+    picture.append("logo", logo);
+    // A logo that can't be read shows a message, and he goes on without it.
+    settings.business = (await send("PUT", "/api/business/logo", picture, tryAgain)) ?? business;
+  }
   showRates();
 };
 
