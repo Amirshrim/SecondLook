@@ -147,8 +147,9 @@ async function startRecording() {
 }
 
 // Shows the example buttons, when the server has no AI key. They fill in the text, and he sends it.
-function showExamples(kind) {
-  const examples = settings.examples.filter((example) => example.kind === kind);
+// "answersFor" is the tree whose questions are on the screen, or null for the first screen.
+function showExamples(answersFor) {
+  const examples = settings.examples.filter((example) => example.answers_for === answersFor);
   find("examples").replaceChildren(
     ...examples.map((example) =>
       makeButton("Example: " + example.title, () => {
@@ -169,7 +170,7 @@ function showRates() {
 function showRecord() {
   job = null;
   find("typed-text").value = "";
-  showExamples("job");
+  showExamples(null);
   showScreen("record", "speak");
 }
 
@@ -198,7 +199,7 @@ function showQuestion() {
   find("question-answers").replaceChildren(
     ...answers.map((answer) => makeButton(answer, () => sendAnswers({ [id]: answer }))),
   );
-  showExamples("answers");
+  showExamples(job.tree);
   showHeard(settings.factors.filter((factor) => factor.id in job.answers));
   showScreen("question", "speak", "heard");
 }

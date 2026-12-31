@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from app import server, understand
 from app.understand import SAVED_RESPONSES, AIFailed, Reading
 
-OAK, PINE, OAK_ANSWERS = [saved["text"] for saved in SAVED_RESPONSES]
+OAK, PINE, OAK_ANSWERS, PINE_ANSWERS = [saved["text"] for saved in SAVED_RESPONSES]
 
 
 # A new phone on an empty database, with no AI key.
@@ -47,6 +47,12 @@ def test_oak_from_recording_to_log(phone):
 def test_customer_refusing_a_crane_does_not_close_the_question(phone):
     job = phone.post("/api/jobs", data={"text": PINE}).json()
     assert "crane" in job["chosen_questions"] and "crane" not in job["answers"]
+
+
+def test_pine_shows_the_price_with_and_without_a_crane(phone):
+    job = phone.post("/api/jobs", data={"text": PINE}).json()
+    job = phone.post(f"/api/jobs/{job['id']}/words", data={"text": PINE_ANSWERS}).json()
+    assert [(option["with_crane"], option["price"]) for option in job["options"]] == [(True, 3620), (False, 2600)]
 
 
 def test_changing_an_answer_cancels_the_agreed_price(phone):
