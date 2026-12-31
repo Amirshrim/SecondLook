@@ -49,7 +49,7 @@ First he enters his business and rates. Then there are two windows: the quote he
 | [Branch, warm cache](https://github.com/Amirshrim/SecondLook/actions/runs/52952264321/attempts/1) | 15 | 37 | 16 | 60 |
 | [The merge to main](https://github.com/Amirshrim/SecondLook/actions/runs/52954598574), cold | 16 | 22 | 16 | 44 |
 
-The image build (9 to 27) and the type check (5 to 9) take the most. The package cache saves almost nothing.
+The image build (9 to 27) and the type check (5 to 9) take the most. uv and running jobs side by side make it fast; the package cache saves almost nothing.
 
 | From merge to a running, checked version: 44 s | Time | |
 |---|---|---|
