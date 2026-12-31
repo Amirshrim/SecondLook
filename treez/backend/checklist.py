@@ -16,14 +16,14 @@ class Checklist:
     def __init__(self, subject):
         self.subject = SUBJECTS[subject]
         self.items = {item["id"]: item for item in self.subject["items"]}
-        self.found = {}  # item id -> {"answer": from the table, "state": "ok" or "half", "note": "...", "picture": "..."}
+        self.found = {}  # item id -> {"answer": from the table, "state": "ok" or "half", "note": "...", "picture": "...", "second": 12}
         self.tries = dict.fromkeys(self.items, 0)  # how many times each item was given up
 
     def answers_for(self, item):
         """The answers the table allows. A plant has no table, so there it is only "Seen"."""
         return FACTORS[item]["answers"] if self.subject["priced"] else ["Seen"]
 
-    def save(self, item, answer, sure, note, picture=None):
+    def save(self, item, answer, sure, note, picture=None, second=0):
         """Keeps one detail. A clear answer may replace an uncertain one, never the other way round."""
         if item not in self.items or answer not in self.answers_for(item):
             return False
@@ -33,9 +33,11 @@ class Checklist:
             answer, sure = "Not sure", False
         if answer == "Not sure":
             sure = False
-        elif not sure and "Not sure" in self.answers_for(item):
-            answer = "Not sure"  # the table then counts the careful number of hours; the note keeps what was seen
-        self.found[item] = {"answer": answer, "state": "ok" if sure else "half", "note": str(note)[:90], "picture": picture}
+        elif not sure and answer != "Near or touching" and "Not sure" in self.answers_for(item):
+            answer = "Not sure"  # the table then counts the careful number of hours; wires that were seen always stay
+        if self.items[item].get("spoken"):
+            picture = None  # the customer said it, so a picture shows nothing
+        self.found[item] = {"answer": answer, "state": "ok" if sure else "half", "note": str(note)[:90], "picture": picture, "second": second}
         return True
 
     def answers(self):

@@ -1,8 +1,9 @@
-// The owner's page: what each customer filmed, the price from the table, and his decision.
+// Dave's page: each customer's film with the AI's notes on it, the price from the table, and his decision.
 {
 const $ = (id) => document.getElementById(id);
 const dollars = (n) => '$' + Number(n).toLocaleString('en-US');
-const chosen = {}; // scan id -> which price he picked
+const chosen = {}; // job id -> which price he picked
+const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 // Makes an element. Text is always set as text, because notes come from the AI
 function make(tag, text, parent, more = {}) {
@@ -18,57 +19,85 @@ async function ask(path, body) {
   return reply.ok ? reply.json() : null;
 }
 
-function drawScan(scan, card) {
-  card.replaceChildren();
-  const head = make('div', undefined, card);
-  make('h2', `${scan.thing === 'tree' ? 'Tree' : 'Plant'}, filmed at ${scan.time}`, head);
-  make('p', `${scan.score} of 100 details collected`, head, { className: 'soft' });
-  const list = make('div', undefined, card);
-  const change = (answers, called = scan.utility_called) => ask(`scans/${scan.id}`, { answers, utility_called: called }).then((s) => s && drawScan(s, card));
+// The film, with each note shown over it for four seconds from the moment the AI saw it
+function drawFilm(job, card) {
+  const film = make('div', undefined, card, { className: 'film' });
+  const video = make('video', undefined, film, { src: `jobs/${job.id}/video`, controls: true, playsInline: true, preload: 'metadata' });
+  const note = make('p', '', film, { dir: 'auto' });
+  video.ontimeupdate = () => {
+    const now = Object.values(job.found).filter((f) => video.currentTime >= f.second && video.currentTime < f.second + 4);
+    note.textContent = now.map((f) => f.note).join(' · ');
+  };
+  return video;
+}
 
-  for (const name of scan.priced ? Object.keys(scan.choices) : Object.keys(scan.items)) {
-    const item = scan.items[name], row = make('div', undefined, list, { className: 'row' + (scan.open.includes(name) ? ' open' : '') });
+// Draws one job. The film is drawn once, so it keeps its place when he changes an answer
+function openJob(job, card) {
+  make('h2', `${job.name}, ${job.thing}`, card);
+  make('p', `${[job.address, job.phone, job.email].filter(Boolean).join(' · ')}. The film covers ${job.score}% of what we need.`, card, { className: 'soft' });
+  const video = job.has_video ? drawFilm(job, card) : null;
+  drawJob(job, make('div', undefined, card, { style: 'display:grid;gap:16px' }), video);
+}
+
+function drawJob(job, card, video) {
+  card.replaceChildren();
+  const list = make('div', undefined, card);
+  const change = (answers, called = job.utility_called) => ask(`jobs/${job.id}`, { answers, utility_called: called }).then((fresh) => fresh && drawJob(fresh, card, video));
+
+  for (const name of Object.keys(job.labels)) {
+    const item = job.found[name], row = make('div', undefined, list, { className: 'row' + (job.open.includes(name) ? ' open' : '') });
     if (item?.picture) make('img', undefined, row, { src: item.picture, alt: 'What the customer filmed' }); else make('i', '–', row);
     const side = make('div', undefined, row);
-    make('b', scan.priced ? scan.labels[name] : scan.names[name], side);
+    make('b', job.labels[name], side);
     make('small', item?.note || (name === 'crane' ? 'Yours to decide' : 'Not filmed'), side, { dir: 'auto' });
-    if (!scan.priced) continue;
+    if (item && video) make('button', `Watch at ${clock(item.second)}`, side, { className: 'at', type: 'button' }).onclick = () => { video.currentTime = item.second; video.play(); video.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    if (!job.priced) continue;
     const pick = make('select', undefined, side);
-    pick.setAttribute('aria-label', scan.labels[name]);
-    if (!scan.answers[name]) make('option', 'Not answered', pick, { value: '' });
-    for (const answer of scan.choices[name]) make('option', answer, pick, { value: answer });
-    pick.value = scan.answers[name] || '';
+    pick.setAttribute('aria-label', job.labels[name]);
+    if (!job.answers[name]) make('option', 'Not answered', pick, { value: '' });
+    for (const answer of job.choices[name]) make('option', answer, pick, { value: answer });
+    pick.value = job.answers[name] || '';
+    pick.disabled = !!job.price;
     pick.onchange = () => pick.value && change({ [name]: pick.value });
-    if (scan.warnings[name]) make('p', scan.warnings[name], side, { className: 'warn' });
-    if (name === 'wires' && scan.answers.wires !== 'None') {
+    if (job.warnings[name]) make('p', job.warnings[name], side, { className: 'warn' });
+    if (name === 'wires' && job.answers.wires !== 'None') {
       const label = make('label', undefined, side, { className: 'check' });
-      make('input', undefined, label, { type: 'checkbox', checked: scan.utility_called }).onchange = (e) => change({}, e.target.checked);
+      make('input', undefined, label, { type: 'checkbox', checked: job.utility_called, disabled: !!job.price }).onchange = (e) => change({}, e.target.checked);
       label.append('I called the utility');
     }
   }
-  if (scan.priced) drawPrices(scan, card);
+  if (job.priced) drawPrices(job, card, video);
 }
 
-function drawPrices(scan, card) {
+function drawPrices(job, card, video) {
   const options = make('div', undefined, card, { className: 'options' });
-  const best = scan.options[Math.min(chosen[scan.id] || 0, scan.options.length - 1)];
-  scan.options.forEach((option, i) => {
+  const best = job.options[Math.min(chosen[job.id] || 0, job.options.length - 1)];
+  job.options.forEach((option, i) => {
     const b = make('button', undefined, options, { className: 'option', type: 'button' });
     b.setAttribute('aria-pressed', option === best);
-    b.append(option.with_crane ? 'With a crane' : scan.options.length > 1 ? 'Without a crane' : 'Calculated price');
+    b.append(option.with_crane ? 'With a crane' : job.options.length > 1 ? 'Without a crane' : 'Calculated price');
     make('strong', dollars(option.price), b);
     make('small', `${option.hours} hours, ${option.days} ${option.days === 1 ? 'day' : 'days'}`, b);
     make('small', option.bring.length ? 'Bring: ' + option.bring.join(', ') : '', b);
-    b.onclick = () => { chosen[scan.id] = i; drawScan(scan, card); };
+    b.onclick = () => { chosen[job.id] = i; drawJob(job, card, video); };
   });
-  const label = make('label', 'Your price', card), price = make('input', undefined, label, { type: 'number', min: 1, value: scan.approved || best.price });
-  if (scan.open.length) make('p', 'Check on site first: ' + scan.open.map((name) => scan.labels[name].toLowerCase()).join(', '), card, { className: 'warn' });
-  const go = make('button', scan.approved ? `Approved at ${dollars(scan.approved)} (demo, nothing was sent)` : 'Approve this price', card, { className: 'go', type: 'button', disabled: !!scan.open.length || !!scan.approved });
-  go.onclick = async () => { const done = await ask(`scans/${scan.id}/approve`, { price: Math.round(price.value) }); if (done) drawScan(done, card); };
+  if (job.price) {
+    make('p', `${dollars(job.price)} approved. ${job.real_mail ? `The quote was emailed to ${job.email}.` : 'This demo has no mail account, so the email was saved and not sent.'}`, card, { style: 'font-weight:700' });
+    make('a', 'Open the quote', card, { href: `jobs/${job.id}/quote.pdf`, target: '_blank' });
+    return;
+  }
+  const label = make('label', 'Your price', card), price = make('input', undefined, label, { type: 'number', min: 1, value: best.price });
+  if (job.open.length) make('p', 'Decide these first: ' + job.open.map((name) => job.labels[name].toLowerCase()).join(', '), card, { className: 'warn' });
+  const go = make('button', 'Approve and email the quote', card, { className: 'go', type: 'button', disabled: !!job.open.length });
+  go.onclick = async () => {
+    go.disabled = true;
+    const done = await ask(`jobs/${job.id}/approve`, { price: Math.round(price.value), with_crane: best.with_crane });
+    if (done) drawJob(done, card, video); else { go.disabled = false; go.textContent = "That didn't work. Tap to try again"; }
+  };
 }
 
-ask('scans').then((scans) => {
-  if (!scans?.length) { $('intro').textContent = 'Nothing yet. Reload after a customer finishes filming.'; return; }
-  for (const scan of scans) drawScan(scan, make('article', undefined, $('scans')));
+ask('jobs').then((jobs) => {
+  if (!jobs?.length) { $('intro').textContent = 'Nothing yet. Reload after a customer sends a film.'; return; }
+  for (const job of jobs) openJob(job, make('article', undefined, $('jobs')));
 });
 }

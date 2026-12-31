@@ -1,4 +1,4 @@
-// The live call. Camera and sound go straight to OpenAI's live model over WebRTC.
+// The live call. It also keeps the video for Dave. Camera and sound go straight to OpenAI's live model over WebRTC.
 // The backend sets it up and sends us what to show: captions, details that were found, and the next item.
 class LiveCall {
   // onMessage gets the backend's messages, onEnd is called once when the call is over
@@ -13,6 +13,7 @@ class LiveCall {
     });
     video.srcObject = this.stream;
     video.play().catch(() => {});
+    this.record();
 
     this.peer = new RTCPeerConnection();
     this.peer.ontrack = (e) => { voice.srcObject = e.streams[0] || new MediaStream([e.track]); voice.play().catch(() => {}); };
@@ -36,6 +37,17 @@ class LiveCall {
     };
   }
 
+  // this.video becomes the finished film once the call stops. iPhones record mp4, Chrome records webm
+  record() {
+    if (!window.MediaRecorder) { this.video = Promise.resolve(null); return; }
+    const parts = [];
+    this.recorder = new MediaRecorder(this.stream, { videoBitsPerSecond: 1_500_000 });
+    this.recorder.ondataavailable = (e) => parts.push(e.data);
+    this.video = new Promise((done) => (this.recorder.onstop = () => done(new Blob(parts, { type: this.recorder.mimeType }))));
+    this.recorder.start(1000);
+    this.recordingSince = performance.now();
+  }
+
   // The offer must list the phone's network addresses; two seconds are enough to find them
   addressesReady() {
     return new Promise((done) => {
@@ -44,13 +56,14 @@ class LiveCall {
     });
   }
 
-  sendPicture(picture) { if (picture && this.backend?.readyState === WebSocket.OPEN) this.backend.send(JSON.stringify({ picture })); }
+  sendPicture(picture) { if (picture && this.backend?.readyState === WebSocket.OPEN) this.backend.send(JSON.stringify({ picture, second: (performance.now() - this.recordingSince) / 1000 })); }
 
   mute(on) { this.stream?.getAudioTracks().forEach((track) => (track.enabled = !on)); }
 
   stop(problem) {
     if (this.over) return;
     this.over = true;
+    if (this.recorder?.state === 'recording') this.recorder.stop();
     this.stream?.getTracks().forEach((track) => track.stop());
     // Tell the backend first, so it can end the call properly before the line drops
     const online = this.backend?.readyState === WebSocket.OPEN;

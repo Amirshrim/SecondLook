@@ -35,7 +35,23 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .quiet{width:100%;min-height:48px;font-weight:700;color:var(--ink);border-radius:16px}
 .stack{display:grid;gap:14px}
 
-/* Invitation code */
+/* Landing page */
+.field{font-weight:700;font-size:15px;display:grid;gap:5px}
+.field input{font:inherit;font-weight:500;font-size:17px;min-height:50px;border:2px solid var(--line);border-radius:16px;padding:0 14px;width:100%;color:var(--ink);background:#fff}
+.field input:focus{outline:0;border-color:var(--ink)}
+.small{font-size:14px;line-height:1.35}
+.pick label{flex:1;min-height:52px;border-radius:16px;background:var(--mist);font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;border:2px solid transparent;cursor:pointer}
+.pick label:has(:checked){background:#fff;border-color:var(--ink)}
+.pick input{position:absolute;opacity:0}
+.pick label:focus-within{outline:3px solid #1b6fe0;outline-offset:2px}
+#mail{position:absolute;z-index:5;inset:calc(12px + env(safe-area-inset-top,0px)) 12px auto;background:#fff;border-radius:22px;padding:14px 16px;box-shadow:0 14px 44px rgba(16,36,27,.3);display:grid;gap:2px;font-size:15px;animation:drop .5s var(--ease)}
+#mail small{color:var(--soft);font-size:13px}
+@keyframes drop{from{transform:translateY(-140%)}}
+
+#example{background:#ffc02e;color:#10241b;border-radius:14px;padding:8px 12px;font-weight:700;font-size:14px;text-align:center}
+#example[hidden]{display:none}
+
+/* The code */
 .code{position:relative;display:block}
 .code input{position:absolute;inset:0;width:100%;height:100%;opacity:.01;font-size:16px;border:0;text-transform:uppercase}
 .boxes{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;pointer-events:none}
@@ -130,16 +146,31 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 
   <div class="top" id="hometop"><span class="pill"><svg class="i"><use href="#lock"/></svg>Private to you and Dave</span></div>
 
-  <section class="sheet on" id="welcome"><form class="stack" id="codeform">
-    <h1>Show us around</h1>
-    <p class="soft">Type the code from your invitation.</p>
-    <label class="code" id="codebox"><input id="invite" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Invitation code, 6 characters"><span class="boxes" id="boxes"></span></label>
-    <p class="soft" id="codemsg" role="status"></p>
+  <div id="mail" role="status" hidden><b>Email from Dave's Tree Service</b><span id="mailtext"></span><small>Shown here because this demo has no mail account</small></div>
+
+  <section class="sheet on" id="welcome"><form class="stack" id="quoteform">
+    <div><h1>Get a quote without waiting for a visit</h1><p class="soft" style="margin-top:6px">Tell us who you are, then film it with a live guide.</p></div>
+    <div class="acts pick"><label><input type="radio" name="subject" value="tree" checked><svg class="i"><use href="#tree"/></svg>Tree</label><label><input type="radio" name="subject" value="plant"><svg class="i"><use href="#leaf"/></svg>Office plant</label></div>
+    <label class="field">Name<input name="name" required maxlength="80" autocomplete="name"></label>
+    <label class="field">Email<input name="email" type="email" required maxlength="120" autocomplete="email"></label>
+    <label class="field">Address<input name="address" maxlength="120" autocomplete="street-address"></label>
+    <label class="field">Phone, if you like<input name="phone" type="tel" maxlength="30" autocomplete="tel"></label>
+    <p class="soft small">Only Dave sees your video. It is deleted after 30 days. While you film, an AI from OpenAI watches and listens.</p>
+    <button class="go" id="request">Send me a code</button>
+    <button class="quiet" type="button" id="havecode">I already have a code</button>
+    <p class="soft" id="requestmsg" role="status"></p>
+  </form></section>
+
+  <section class="sheet" id="code"><form class="stack" id="codeform">
+    <h1>Enter your code</h1>
+    <p class="soft" id="codemsg" role="status">We sent it to your email.</p>
+    <label class="code" id="codebox"><input id="invite" maxlength="6" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" aria-label="Code, 6 characters"><span class="boxes" id="boxes"></span></label>
     <button class="go" id="open" disabled>Log in</button>
+    <button class="quiet" type="button" id="backtoform">Back</button>
   </form></section>
 
   <section class="sheet" id="home"><div class="stack">
-    <div><h1>Hi Karen</h1><p class="soft" id="home-line" style="margin-top:6px">Dave's Tree Service wants to see the oak in your backyard.</p></div>
+    <div><h1 id="hello">Hi</h1><p class="soft" id="home-line" style="margin-top:6px">Dave's Tree Service wants to see the oak in your backyard.</p></div>
     <div class="trip">
       <div class="row"><span class="ico now"><svg class="i"><use href="#video-i"/></svg></span><div><b id="home-film">Film the tree</b><small>We guide you, step by step</small></div></div>
       <div class="row"><span class="ico"><svg class="i"><use href="#q"/></svg></span><div><b>Answer a few quick questions</b><small>Just say the answer</small></div></div>
@@ -168,6 +199,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
     </div>
     <div class="dock">
       <div id="chips"></div>
+      <p id="example" hidden>Example without the AI: words from an earlier real call, no sound</p>
       <div class="say" id="say"><div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p id="line" aria-live="polite"></p></div>
       <div class="acts"><button id="mute" aria-pressed="false">Mute me</button><button id="finish">Finish</button></div>
     </div>
@@ -177,7 +209,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
     <div class="row"><div class="big"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" stroke="#e3e9e4"/><circle id="arc2" cx="32" cy="32" r="28" stroke="#ff6a2b"/></svg><span id="score2">0</span></div><div><h2 id="headline"></h2><p class="soft" id="sub" style="margin-top:6px"></p></div></div>
     <button class="go" id="send">Send to Dave</button>
     <div class="finds" id="finds"></div>
-    <button class="quiet" id="again">Start over</button>
+    <button class="quiet" id="again">Film again</button>
   </div></section>
 </main>
 

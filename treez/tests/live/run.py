@@ -1,6 +1,6 @@
-"""A full run against the real model, with a video as the camera and a recorded answer as the customer.
+"""The whole flow against the real model, with a video as the camera and a recorded answer as the customer.
 
-Start the backend first, then: uv run tests/live/run.py plant <its code> <folder for the results>   (or tree)
+Start the backend first, then: uv run tests/live/run.py tree <Dave's code> <folder for the results>   (or plant)
 Uses Google Chrome. Saves pictures, everything the page showed, and the guide's voice (voice.webm).
 """
 
@@ -13,7 +13,7 @@ import time
 from playwright.sync_api import sync_playwright
 
 HERE = pathlib.Path(__file__).parent
-subject, code, results = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
+subject, owner_code, results = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
 browser_name = sys.argv[4] if len(sys.argv) > 4 else "chrome"
 results.mkdir(parents=True, exist_ok=True)
 flags = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", f"--use-file-for-fake-video-capture={HERE / f'{subject}.mjpeg'}",
@@ -31,7 +31,16 @@ with sync_playwright() as p:
     page = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, permissions=["camera", "microphone"]).new_page()
     page.on("pageerror", lambda error: print("Page error:", error))
     page.goto("http://localhost:8100/")
-    page.fill("#invite", code)
+    page.screenshot(path=results / "landing.png")
+    page.click(f".pick label:has([value={subject}])")
+    page.fill("[name=name]", "Karen Hill")
+    page.fill("[name=email]", "karen@example.com")
+    page.fill("[name=address]", "1 Oak Street")
+    page.click("#request")
+    page.wait_for_selector("#code.on")
+    page.wait_for_timeout(700)
+    page.screenshot(path=results / "code.png")
+    page.fill("#invite", page.text_content("#mailtext").split()[-1])
     page.click("#open")
     page.wait_for_selector("#home.on")
     page.wait_for_timeout(1500)
@@ -61,12 +70,28 @@ with sync_playwright() as p:
         page.click("#finish")
         page.wait_for_timeout(2500)
     page.screenshot(path=results / "result.png")
+    page.click("#send")
+    page.wait_for_function("document.getElementById('send').textContent.startsWith('Sent.')", timeout=60_000)
     print(
         "Result:",
         page.text_content("#score2"),
         "|",
         page.evaluate("[...document.querySelectorAll('#finds .row')].map((r) => r.innerText.replace(/\\n/g, ': '))"),
     )
+    owner = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2).new_page()
+    owner.on("pageerror", lambda error: print("Page error:", error))
+    owner.goto("http://localhost:8100/")
+    owner.click("#havecode")
+    owner.fill("#invite", owner_code)
+    owner.click("#open")
+    owner.wait_for_selector("article")
+    if owner.query_selector(".at"):
+        owner.click(".at >> nth=-1")
+        owner.wait_for_timeout(2500)
+        print("Video:", owner.evaluate("[document.querySelector('video').currentTime, document.querySelector('.film p').textContent]"))
+    owner.screenshot(path=results / "owner.png", full_page=True)
+    print("Prices:", owner.evaluate("[...document.querySelectorAll('.option')].map((o) => o.innerText)"))
+    print("Warnings:", owner.evaluate("[...document.querySelectorAll('.warn')].map((w) => w.textContent)"))
     (results / "log.json").write_text(json.dumps(log, ensure_ascii=False, indent=1))
     for i, line in enumerate(log):  # the last state of each sentence
         if i + 1 == len(log) or not log[i + 1][1].startswith(line[1][:12] or "?"):

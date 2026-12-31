@@ -9,6 +9,7 @@ from pathlib import Path
 TABLE = json.loads(Path(__file__).with_name("decision_table.json").read_text())
 FACTORS = {factor["id"]: factor for factor in TABLE["factors"]}  # the order in the file is the asking order
 CHECKS = [name for name, factor in FACTORS.items() if factor["step"] == "check"]
+INCLUDED = [name for name, factor in FACTORS.items() if factor["step"] == "included"]
 
 
 # Keeps only answers that are on the list and fit this kind of job. A trim has no stump, for example.

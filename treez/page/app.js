@@ -1,4 +1,4 @@
-// The app's screens: login, private space, guide, camera and result.
+// The customer's screens: quote request, code, lobby, guide, camera and result.
 {
 const $ = (id) => document.getElementById(id);
 const icon = (id) => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`;
@@ -29,12 +29,38 @@ const VIEWS = {
 let subject = 'tree', items = [], found = {}, score = 0, view = 'welcome', call = null;
 
 function show(name) {
-  for (const s of ['welcome', 'home', 'guide', 'cam', 'result']) { $(s).classList.toggle('on', s === name); $(s).inert = s !== name; }
+  for (const s of ['welcome', 'code', 'home', 'guide', 'cam', 'result']) { $(s).classList.toggle('on', s === name); $(s).inert = s !== name; }
   $('hometop').classList.toggle('on', name === 'home');
-  view = name === 'welcome' ? 'welcome' : name === 'guide' ? subject + 'Side' : subject;
+  view = name === 'welcome' || name === 'code' ? 'welcome' : name === 'guide' ? subject + 'Side' : subject;
 }
 
-// ---------- Login with the invitation code ----------
+// Sends something to the backend. Returns [worked, answer]
+async function send(method, path, body, type = 'application/json') {
+  const reply = await fetch(path, { method, headers: { 'Content-Type': type }, body: type === 'application/json' ? JSON.stringify(body || {}) : body }).catch(() => null);
+  if (!reply) return [false, "Can't reach the server. Try again in a moment."];
+  const answer = await reply.json().catch(() => null);
+  return [reply.ok, reply.ok ? answer : typeof answer?.detail === 'string' ? answer.detail : 'Please check what you typed.'];
+}
+
+// ---------- Landing page: asking for a quote ----------
+$('quoteform').onsubmit = async (e) => {
+  e.preventDefault();
+  $('request').disabled = true;
+  const [ok, answer] = await send('POST', 'requests', Object.fromEntries(new FormData($('quoteform'))));
+  $('request').disabled = false;
+  $('requestmsg').textContent = ok ? '' : answer;
+  if (!ok) return;
+  $('codemsg').textContent = `We sent it to ${$('quoteform').email.value}.`;
+  show('code');
+  if (answer.code_shown_in_demo) {
+    $('mailtext').textContent = `Your code is ${answer.code_shown_in_demo}`; $('mail').hidden = false;
+    setTimeout(() => ($('mail').hidden = true), 15000);
+  }
+};
+$('havecode').onclick = () => { $('codemsg').textContent = 'It is in the email we sent you.'; show('code'); };
+$('backtoform').onclick = () => show('welcome');
+
+// ---------- Login with the code ----------
 function drawCode() {
   const v = $('invite').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
   $('invite').value = v;
@@ -45,16 +71,18 @@ $('invite').oninput = drawCode;
 $('codeform').onsubmit = async (e) => {
   e.preventDefault();
   $('open').disabled = true;
-  const reply = await fetch('/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: $('invite').value }) }).catch(() => null);
+  const [ok, answer] = await send('POST', 'login', { code: $('invite').value });
   $('open').disabled = false;
-  if (reply?.ok) { $('invite').blur(); openSpace(await reply.json()); return; }
-  $('codemsg').textContent = reply ? (await reply.json()).detail : "Can't reach the server. Try again in a moment.";
+  if (ok) { $('invite').blur(); $('mail').hidden = true; openLobby(answer); return; }
+  $('codemsg').textContent = answer;
   $('codebox').classList.remove('bad'); void $('codebox').offsetWidth; $('codebox').classList.add('bad');
 };
-function openSpace(mine) {
-  if (mine.subject === 'owner') { location.href = 'owner.html'; return; }
+function openLobby(mine) {
+  if (mine.owner) { location.href = 'owner.html'; return; }
   ({ subject, items } = mine);
   for (const [id, text] of Object.entries(TEXTS[subject])) $(id).textContent = text;
+  $('hello').textContent = `Hi ${mine.name.split(' ')[0]}`;
+  $('toguide').disabled = mine.sent; $('toguide').textContent = mine.sent ? 'Sent. Dave will email your quote' : "Let's go";
   show('home');
 }
 
@@ -94,6 +122,7 @@ function onMessage(message) {
     $('line').textContent = message.caption; $('say').classList.add('talk');
     clearTimeout(talkTimer); talkTimer = setTimeout(() => $('say').classList.remove('talk'), 1200);
   }
+  if (message.example) $('example').hidden = false;
   if (message.picture) { seen = takePicture(); call.sendPicture(seen); }
   if (message.found) {
     found[message.found.id] = { ...message.found, picture: seen || takePicture() };
@@ -102,7 +131,7 @@ function onMessage(message) {
   if (message.found || message.next) drawChips(message.next);
 }
 function onEnd(problem) {
-  call = null; wakeLock?.release();
+  film = call.video; call = null; wakeLock?.release();
   $('video').srcObject = null; $('voice').srcObject = null; $('video').hidden = true; $('yard').hidden = false;
   if (Object.keys(found).length && clockStart) showResult();
   else { show('guide'); setCard(card); }
@@ -148,10 +177,16 @@ function showResult() {
     row.querySelector('small').textContent = f?.note || 'Not collected. Dave will check';
     return row;
   }));
-  $('send').disabled = false; $('send').textContent = 'Send to Dave';
+  $('send').disabled = false; $('send').textContent = 'Send to Dave'; $('again').hidden = false;
 }
-$('send').onclick = () => {
-  $('send').disabled = true; $('send').innerHTML = icon('tick') + 'Sent (demo, nothing was sent)';
+let film = null; // the last call's video
+$('send').onclick = async () => {
+  $('send').disabled = true; $('send').textContent = 'Sending your video…';
+  const video = await film;
+  if (video?.size) await send('PUT', 'video', video, video.type.split(';')[0]); // without a video Dave still gets the pictures
+  const [ok, answer] = await send('POST', 'send');
+  if (!ok) { $('send').disabled = false; $('send').textContent = answer; return; }
+  $('send').innerHTML = icon('tick') + 'Sent. Dave will email your quote'; $('again').hidden = true;
   const shades = ['#3f8f3a', '#ff6a2b', '#ffc02e', '#62ad45'];
   for (let i = 0; i < 22; i++) {
     const leaf = document.createElement('i'); leaf.className = 'leaf';
@@ -186,5 +221,5 @@ if (yard) {
 setInterval(() => { const s = Math.floor((performance.now() - clockStart) / 1000); if (call) $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 500);
 
 drawCode(); drawLanguage(); show('welcome');
-fetch('/me').then(async (reply) => { if (reply.ok) openSpace(await reply.json()); }).catch(() => {}); // still logged in after a reload
+fetch('me').then(async (reply) => { if (reply.ok) openLobby(await reply.json()); }).catch(() => {}); // still logged in after a reload
 }

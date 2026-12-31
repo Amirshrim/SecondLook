@@ -1,155 +1,159 @@
-"""The backend: login with an invitation code, then one filming call at a time.
+"""The backend. This file is the customer's side: request a quote, log in, film, send. Dave's side is owner.py.
 
 Run: uv run --env-file .env backend/server.py
-It prints a code for each kind of customer and one for the owner. They are new on every start, so an old one is useless.
 """
 
 import asyncio
-import pathlib
-import secrets
+import os
 import time
+from pathlib import Path
+from typing import Literal
 
 import uvicorn
-from call import Call
-from checklist import SUBJECTS
 from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 from openai import OpenAIError
-from pydantic import BaseModel
-from scans import Scans
+from pydantic import BaseModel, Field
+
+import mail
+import owner
+import storage
+from call import Call
+from checklist import SUBJECTS
+from login import LOGIN_SECONDS, OWNER, logins
+from saved_call import SavedCall
 
 PORT = 8100
-LOGIN_SECONDS = 30 * 60
-MAX_WRONG_CODES = 10  # then nobody can log in until a restart
-MAX_CALLS = 6  # with 3 minutes at most for each, a whole run costs about a dollar at most
+# Limits for one run of the backend, so an open address can't spend much: 6 calls of 3 minutes cost about $1.30
+MAX_CALLS = 6
+MAX_REQUESTS = 30
+MAX_VIDEO = 90 * 1024 * 1024  # bytes
 MAX_PICTURE = 200_000  # letters
-OWNER = "owner"
-LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # without letters that look alike
+VIDEO_TYPES = {"video/webm": ".webm", "video/mp4": ".mp4"}
+
+
+class Counters:
+    calls = 0
+    requests = 0
+    busy = False  # one call at a time
+
+
+class QuoteRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=120)
+    phone: str = Field(default="", max_length=30)
+    address: str = Field(default="", max_length=120)
+    subject: Literal["tree", "plant"]
 
 
 class Login(BaseModel):
     code: str
 
 
-class Change(BaseModel):
-    answers: dict[str, str] = {}
-    utility_called: bool = False
-
-
-class Approval(BaseModel):
-    price: int
-
-
-class State:
-    """Everything the backend remembers. It is gone when it stops."""
-
-    def __init__(self):
-        self.codes = {"".join(secrets.choice(LETTERS) for _ in range(6)): subject for subject in [*SUBJECTS, OWNER]}
-        self.logins = {}  # login token -> (subject, when it expires)
-        self.wrong_codes = 0
-        self.calls = 0
-        self.busy = False
-        self.scans = Scans()
-
-
-state = State()
+storage.prepare()
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(owner.router)
 
 
-def public(subject):
-    """What the phone needs for drawing the checklist."""
-    if subject == OWNER:
-        return {"subject": OWNER}
-    items = [
-        {key: item[key] for key in ("id", "name", "icon", "points")} | {"spoken": item.get("spoken", False)} for item in SUBJECTS[subject]["items"]
-    ]
-    return {"subject": subject, "items": items}
-
-
-def logged_in(cookies):
-    subject, expires = state.logins.get(cookies.get("login"), (None, 0))
-    return subject if time.time() < expires else None
+@app.post("/requests")
+def request_quote(body: QuoteRequest):
+    """The landing page. Saves the customer and emails them a code."""
+    if Counters.requests >= MAX_REQUESTS:
+        raise HTTPException(429, "Too many requests. Please call Dave.")
+    Counters.requests += 1
+    code = storage.add_request(**body.model_dump())
+    name = owner.BUSINESS["name"]
+    text = f"Hi {body.name}, your code for {name} is {code}. Enter it on the page to film. It works for {storage.CODE_DAYS} days."
+    delivered = mail.send(body.email, f"Your code: {code}", text)
+    return {"code_shown_in_demo": None if delivered else code}
 
 
 @app.post("/login")
 def login(body: Login, request: Request, response: Response):
-    if state.wrong_codes >= MAX_WRONG_CODES:
-        raise HTTPException(429, "Too many wrong codes. Ask for a new invitation.")
-    subject = state.codes.get(body.code.strip().upper())
-    if subject is None:
-        state.wrong_codes += 1
-        raise HTTPException(401, "That code didn't match.")
-    token = secrets.token_urlsafe(32)
-    state.logins[token] = (subject, time.time() + LOGIN_SECONDS)
+    token = logins.enter(body.code)
     local = request.url.hostname in ("localhost", "127.0.0.1")
     response.set_cookie("login", token, max_age=LOGIN_SECONDS, httponly=True, samesite="strict", secure=not local)
-    return public(subject)
+    return describe(logins.who({"login": token}))
 
 
 @app.get("/me")
 def me(request: Request):
     """Lets the page continue after a reload without typing the code again."""
-    subject = logged_in(request.cookies)
-    if subject is None:
+    who = logins.who(request.cookies)
+    if who is None:
         raise HTTPException(401, "Not logged in.")
-    return public(subject)
+    return describe(who)
 
 
-def only_owner(request, number=None):
-    if logged_in(request.cookies) != OWNER:
-        raise HTTPException(401, "Only the owner can see this.")
-    if number is not None and number not in state.scans.all:
-        raise HTTPException(404, "This scan is gone.")
+def describe(who):
+    """What the page needs for the lobby and the checklist."""
+    if who == OWNER:
+        return {"owner": True}
+    job = storage.load_request(who)
+    items = [{key: item.get(key, False) for key in ("id", "name", "icon", "points", "spoken")} for item in SUBJECTS[job["subject"]]["items"]]
+    return {"owner": False, "name": job["name"], "subject": job["subject"], "items": items, "sent": bool(job["sent_at"])}
 
 
-@app.get("/scans")
-def scans(request: Request):
-    only_owner(request)
-    return [state.scans.view(number) for number in reversed(state.scans.all)]
+@app.put("/video")
+async def save_video(request: Request):
+    """The customer's film, sent after the call."""
+    job = logins.customer(request.cookies)
+    kind = VIDEO_TYPES.get(request.headers.get("content-type", "").split(";")[0])
+    if kind is None or job["sent_at"]:
+        raise HTTPException(400, "This video can't be saved.")
+    path, size = storage.videos() / f"{job['id']}{kind}", 0
+    with path.open("wb") as file:
+        async for part in request.stream():
+            size += len(part)
+            if size > MAX_VIDEO:
+                file.close()
+                path.unlink()
+                raise HTTPException(413, "The video is too large.")
+            file.write(part)
+    storage.update_request(job["id"], video=path.name)
 
 
-@app.post("/scans/{number}")
-def change_scan(number: int, body: Change, request: Request):
-    only_owner(request, number)
-    state.scans.change(number, body.answers, body.utility_called)
-    return state.scans.view(number)
-
-
-@app.post("/scans/{number}/approve")
-def approve_scan(number: int, body: Approval, request: Request):
-    only_owner(request, number)
-    if not state.scans.approve(number, body.price):
-        raise HTTPException(409, "Some things are still open.")
-    return state.scans.view(number)
+@app.post("/send")
+def send_to_dave(request: Request):
+    job = logins.customer(request.cookies)
+    if not job["found"]:
+        raise HTTPException(409, "There is nothing to send yet.")
+    storage.update_request(job["id"], sent_at=time.time())
 
 
 @app.websocket("/call")
 async def call(phone: WebSocket):
+    """One live filming call. The phone sends its WebRTC offer, then a picture each time we ask for one."""
     await phone.accept()
-    subject = logged_in(phone.cookies)
     same_site = phone.headers.get("origin", "").split("//")[-1] == phone.headers.get("host")
-    problem = (
-        "Please enter your code again."
-        if subject not in SUBJECTS or not same_site
-        else "Someone else is filming right now."
-        if state.busy
-        else "This demo has used all its calls."
-        if state.calls >= MAX_CALLS
-        else None
-    )
+    who = logins.who(phone.cookies) if same_site else None
+    job = storage.load_request(who) if who not in (None, OWNER) else None
+    if job is None:
+        problem = "Please enter your code again."
+    elif job["sent_at"]:
+        problem = "You already sent this one to Dave."
+    elif Counters.busy:
+        problem = "Someone else is filming right now."
+    elif Counters.calls >= MAX_CALLS:
+        problem = "This demo has used all its calls."
+    else:
+        problem = None
     if problem:
         await phone.send_json({"problem": problem})
         await phone.close()
         return
-    state.busy = True
-    state.calls += 1
-    talk = None
+
+    Counters.busy = True
+    Counters.calls += 1
     try:
         start = await phone.receive_json()
-        talk = Call(subject, start.get("language"), phone.send_json)
+        talk = (Call if os.environ.get("OPENAI_API_KEY") else SavedCall)(job["subject"], start.get("language"), phone.send_json)
         running = asyncio.create_task(talk.run(start["offer"]))
         listening = asyncio.create_task(listen(phone, talk))
         await asyncio.wait([running, listening], return_when=asyncio.FIRST_COMPLETED)
+        if talk.list.found:  # before the line closes, because the customer may tap Send at once
+            score = int(talk.list.score() + 0.5)
+            storage.update_request(job["id"], found=talk.list.found, answers=talk.list.answers(), score=score, calls=job["calls"] + 1)
         if not running.done() and hasattr(talk, "model"):
             await talk.close()
             await asyncio.wait([running], timeout=10)
@@ -165,22 +169,20 @@ async def call(phone: WebSocket):
         print("OpenAI refused the call:", error, flush=True)
         await phone.send_json({"problem": "The live model isn't available right now."})
     finally:
-        state.busy = False
-        if talk and talk.list.found:
-            state.scans.add(talk.list)
+        Counters.busy = False
 
 
 async def listen(phone, talk):
     """The phone only sends pictures. Anything else means it is done, and so does a lost connection."""
     while True:
-        picture = (await phone.receive_json()).get("picture", "")
+        message = await phone.receive_json()
+        picture = message.get("picture", "")
         if not picture.startswith("data:image/jpeg;base64,") or len(picture) > MAX_PICTURE:
             return
-        talk.picture = picture
+        talk.picture, talk.second = picture, float(message.get("second", 0))
 
 
 if __name__ == "__main__":
-    for code, subject in state.codes.items():
-        print(f"Code for the {subject}: {code}", flush=True)
-    app.mount("/", StaticFiles(directory=pathlib.Path(__file__).parent.parent / "page", html=True))
+    print(f"Dave's code: {logins.owner_code}", flush=True)
+    app.mount("/", StaticFiles(directory=Path(__file__).parent.parent / "page", html=True))
     uvicorn.run(app, host="127.0.0.1", port=PORT, proxy_headers=True)

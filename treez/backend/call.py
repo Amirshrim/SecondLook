@@ -8,8 +8,9 @@ import asyncio
 import json
 import time
 
-from checklist import Checklist
 from openai import AsyncOpenAI
+
+from checklist import Checklist
 from prompts import CLOSING, GREETING, LANGUAGES, MOVING_ON, SAFE_LINE, SAVE, UNSAFE, meanings, save_tool, talk
 from questions import FACTORS
 
@@ -28,7 +29,7 @@ class Call:
         self.caption = ""
         self.last_voice = time.monotonic()
         self.current, self.current_since = None, 0  # the item we are asking for
-        self.picture = None  # the last picture the phone sent, taken when the model saw something
+        self.picture, self.second = None, 0  # the last picture from the phone, taken when the model saw something, and its place in the video
         self.waiting_results = False
         self.closing = False
 
@@ -127,15 +128,19 @@ class Call:
             self.caption = ""
             await self.speak(SAFE_LINE[self.language])
 
+    async def save(self, detail):
+        """Adds one detail to the checklist, if the checklist accepts it, and shows it on the phone."""
+        item = detail["item"]
+        if self.list.save(**detail, picture=self.picture, second=self.second):
+            found = self.list.found[item]
+            print("Saved:", json.dumps(detail, ensure_ascii=False), flush=True)
+            await self.to_phone({"found": {"id": item, "state": found["state"], "note": found["note"]}, "score": self.list.score()})
+
     async def handle_saving(self, event):
         """The saving model asks us to save an item; we save it and answer with what is still missing."""
         if event["type"] == "response.output_item.done" and event["item"]["type"] == "function_call":
             for detail in json.loads(event["item"]["arguments"])["items"]:
-                item = detail["item"]
-                if self.list.save(**detail, picture=self.picture):
-                    found = self.list.found[item]
-                    print("Saved:", json.dumps(detail, ensure_ascii=False), flush=True)
-                    await self.to_phone({"found": {"id": item, "state": found["state"], "note": found["note"]}, "score": self.list.score()})
+                await self.save(detail)
             say = await self.move_to_next()
             output = {"type": "function_call_output", "call_id": event["item"]["call_id"], "output": json.dumps({"next": say}, ensure_ascii=False)}
             await self.model.send({"type": "response.item.create", "item": output})
