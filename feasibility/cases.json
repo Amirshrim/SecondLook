@@ -1,0 +1,309 @@
+[
+ {
+  "photo": "2815458002b89f5b.jpg",
+  "shows": "utility trucks, wires everywhere",
+  "truth": {
+   "wires": "seen",
+   "whole_tree": "not_seen",
+   "building_or_fence": "seen",
+   "gate": "not_seen"
+  },
+  "credit": "6SN7, CC BY 2.0, https://www.flickr.com/photos/47800690@N03/5793196145/"
+ },
+ {
+  "photo": "36f8f787b7db7026.jpg",
+  "shows": "pole beside trees",
+  "truth": {
+   "wires": "seen",
+   "gate": "not_seen"
+  },
+  "credit": "Railways of Australia by Daryle Phillips, CC BY 2.0, https://www.flickr.com/photos/railwayofaustralia/6375323653"
+ },
+ {
+  "photo": "714d45c0959b9fb0.jpg",
+  "shows": "broken pole, hanging wires",
+  "truth": {
+   "wires": "seen",
+   "building_or_fence": "seen",
+   "gate": "not_seen"
+  },
+  "credit": "Duane Tate, CC BY 2.0, https://www.flickr.com/photos/fdtate/5724025048"
+ },
+ {
+  "photo": "aaf469e424c680f1.jpg",
+  "shows": "leaning pole in a field",
+  "truth": {
+   "wires": "seen",
+   "gate": "not_seen"
+  },
+  "credit": "Jo Naylor, CC BY 2.0, https://www.flickr.com/photos/pandora_6666/3514013099/"
+ },
+ {
+  "photo": "b70608d40e716633.jpg",
+  "shows": "pole at dusk above trees",
+  "truth": {
+   "wires": "seen",
+   "gate": "not_seen"
+  },
+  "credit": "Grandma Sparkle, CC BY 2.0, https://www.flickr.com/photos/45668820@N06/7419208668"
+ },
+ {
+  "photo": "d9b28866cde5bca3.jpg",
+  "shows": "dark sky, wires in front of trees",
+  "truth": {
+   "wires": "seen",
+   "whole_tree": "not_seen",
+   "gate": "not_seen"
+  },
+  "credit": "Ferentz, CC BY 2.0, https://www.flickr.com/photos/fo169/1386970053"
+ },
+ {
+  "photo": "fc77d4a926ba5ad1.jpg",
+  "shows": "pole with many wires, tree tops only",
+  "truth": {
+   "wires": "seen",
+   "whole_tree": "not_seen",
+   "building_or_fence": "not_seen",
+   "gate": "not_seen"
+  },
+  "credit": "Aaron Muszalski, CC BY 2.0, https://www.flickr.com/photos/sfslim/8862015521"
+ },
+ {
+  "photo": "fc9aa0881978d58a.jpg",
+  "shows": "tram wires over a street",
+  "truth": {
+   "wires": "seen",
+   "building_or_fence": "seen",
+   "gate": "not_seen"
+  },
+  "credit": "Lenore Edman, CC BY 2.0, https://www.flickr.com/photos/lenore-m/8607313755"
+ },
+ {
+  "photo": "cb51a3daed7d4c29.jpg",
+  "shows": "house behind a big tree, top cut off",
+  "truth": {
+   "wires": "not_seen",
+   "whole_tree": "not_seen",
+   "building_or_fence": "seen",
+   "gate": "not_seen"
+  },
+  "credit": "Matthew Fauver, CC BY 2.0, https://www.flickr.com/photos/rpgmaster94/4530010556"
+ },
+ {
+  "photo": "e635e40624b2bb8c.jpg",
+  "shows": "tree in a fenced yard, top cut off",
+  "truth": {
+   "wires": "not_seen",
+   "whole_tree": "not_seen",
+   "building_or_fence": "seen",
+   "gate": "not_seen"
+  },
+  "credit": "jencu, CC BY 2.0, https://www.flickr.com/photos/jennycu/7330894142"
+ },
+ {
+  "photo": "28a9dd9a971dcb15.jpg",
+  "shows": "yard with a tree behind the fence",
+  "truth": {
+   "whole_tree": "not_seen",
+   "building_or_fence": "seen"
+  },
+  "credit": "Daniel Farrell, CC BY 2.0, https://www.flickr.com/photos/danielfarrell/2524224421"
+ },
+ {
+  "photo": "9461295b6747aae0.jpg",
+  "shows": "large house between trees",
+  "truth": {
+   "wires": "not_seen",
+   "building_or_fence": "seen",
+   "gate": "not_seen"
+  },
+  "credit": "Jeff Gunn, CC BY 2.0, https://www.flickr.com/photos/jeffgunn/6949046986"
+ },
+ {
+  "photo": "1a97d40ca75df58b.jpg",
+  "shows": "closed wooden gate",
+  "truth": {
+   "wires": "not_seen",
+   "whole_tree": "not_seen",
+   "building_or_fence": "seen",
+   "gate": "seen"
+  },
+  "credit": "Ryan Frost, CC BY 2.0, https://www.flickr.com/photos/ryanfrost/2491284106"
+ },
+ {
+  "photo": "458a971cb3886ffe.jpg",
+  "shows": "two whole pines",
+  "truth": {
+   "wires": "not_seen",
+   "whole_tree": "seen",
+   "building_or_fence": "seen"
+  },
+  "credit": "Jose  Losada, CC BY 2.0, https://www.flickr.com/photos/victorianorivero/11963233785"
+ },
+ {
+  "photo": "7b5d4ffd7d0c5c22.jpg",
+  "shows": "wooden fence and a small roof",
+  "truth": {
+   "wires": "not_seen",
+   "whole_tree": "not_seen",
+   "building_or_fence": "seen"
+  },
+  "credit": "Aaron Bateman, CC BY 2.0, https://www.flickr.com/photos/aaronbateman/7757288656"
+ },
+ {
+  "photo": "8ac56fcff9cd1937.jpg",
+  "shows": "chain-link gate: mesh that looks like wires",
+  "truth": {
+   "wires": "not_seen",
+   "whole_tree": "not_seen",
+   "building_or_fence": "seen",
+   "gate": "seen"
+  },
+  "credit": "Barbara Doduk, CC BY 2.0, https://www.flickr.com/photos/barbaradoduk/3778698139"
+ },
+ {
+  "photo": "dd15a8a7ef6c41d2.jpg",
+  "shows": "open iron gate",
+  "truth": {
+   "wires": "not_seen",
+   "building_or_fence": "seen",
+   "gate": "seen"
+  },
+  "credit": "heyFilbert, CC BY 2.0, https://www.flickr.com/photos/heyfilbert/5647090397"
+ },
+ {
+  "photo": "f45dd9dca5984967.jpg",
+  "shows": "metal field gate",
+  "truth": {
+   "whole_tree": "not_seen",
+   "gate": "seen"
+  },
+  "credit": "Cícero R. C. Omena, CC BY 2.0, https://www.flickr.com/photos/10015563@N03/14058884024"
+ },
+ {
+  "photo": "45249e5e7353d576.jpg",
+  "shows": "large tree, top cut off",
+  "truth": {
+   "wires": "not_seen",
+   "whole_tree": "not_seen",
+   "building_or_fence": "seen",
+   "gate": "not_seen"
+  },
+  "credit": "bushie, CC BY 2.0, https://www.flickr.com/photos/bushie/4171753722"
+ },
+ {
+  "photo": "7452fb939713d0a5.jpg",
+  "shows": "middle of a tree, no top and no base",
+  "truth": {
+   "wires": "not_seen",
+   "whole_tree": "not_seen",
+   "trunk_damage": "not_seen",
+   "building_or_fence": "not_seen",
+   "gate": "not_seen"
+  },
+  "credit": "eGuide Travel, CC BY 2.0, https://www.flickr.com/photos/eguidetravel/4684442027"
+ },
+ {
+  "photo": "77047eb27fe37a10.jpg",
+  "shows": "forest tree, top cut off",
+  "truth": {
+   "wires": "not_seen",
+   "whole_tree": "not_seen",
+   "building_or_fence": "not_seen",
+   "gate": "not_seen"
+  },
+  "credit": "Matthew, CC BY 2.0, https://www.flickr.com/photos/mshipp/15056303340"
+ },
+ {
+  "photo": "a6b3f23df4d29eb0.jpg",
+  "shows": "whole oak, thin branches that look like wires",
+  "truth": {
+   "wires": "not_seen",
+   "whole_tree": "seen",
+   "building_or_fence": "not_seen",
+   "gate": "not_seen"
+  },
+  "credit": "Simon Davison, CC BY 2.0, https://www.flickr.com/photos/suzanneandsimon/5609921565"
+ },
+ {
+  "photo": "2ef76262e23b68d1.jpg",
+  "shows": "hollow stump",
+  "truth": {
+   "wires": "not_seen",
+   "whole_tree": "not_seen",
+   "trunk_damage": "seen",
+   "building_or_fence": "not_seen",
+   "gate": "not_seen"
+  },
+  "credit": "John Cooke, CC BY 2.0, https://www.flickr.com/photos/john-cooke-uk/4697492534"
+ },
+ {
+  "photo": "9549274772aaa55e.jpg",
+  "shows": "torn stump beside a house, yellow rope",
+  "truth": {
+   "whole_tree": "not_seen",
+   "trunk_damage": "seen",
+   "building_or_fence": "seen",
+   "gate": "not_seen"
+  },
+  "credit": "Michael Rhode, CC BY 2.0, https://www.flickr.com/photos/42072348@N00/8156142054"
+ },
+ {
+  "photo": "ac213e6c25e62cc0.jpg",
+  "shows": "rotten standing trunk",
+  "truth": {
+   "wires": "not_seen",
+   "trunk_damage": "seen",
+   "building_or_fence": "not_seen",
+   "gate": "not_seen"
+  },
+  "credit": "Ján Sokoly, CC BY 2.0, https://www.flickr.com/photos/cruster/820273915"
+ },
+ {
+  "photo": "82bea440978c1731.jpg",
+  "shows": "trunk with a large growth",
+  "truth": {
+   "wires": "not_seen",
+   "whole_tree": "not_seen",
+   "building_or_fence": "not_seen",
+   "gate": "not_seen"
+  },
+  "credit": "Anita Haut, CC BY 2.0, https://www.flickr.com/photos/baumfrau/3771025569"
+ },
+ {
+  "photo": "9aa0a7da066f37d1.jpg",
+  "shows": "pylon on a hillside",
+  "truth": {
+   "wires": "seen",
+   "gate": "not_seen"
+  },
+  "credit": "Duane Tate, CC BY 2.0, https://www.flickr.com/photos/fdtate/148401433"
+ },
+ {
+  "photo": "bb4901d0e22c860a.jpg",
+  "shows": "birds sitting on wires",
+  "truth": {
+   "wires": "seen",
+   "gate": "not_seen"
+  },
+  "credit": "Cristóbal Alvarado Minic, CC BY 2.0, https://www.flickr.com/photos/ctam/4896380900"
+ },
+ {
+  "photo": "e3845fcfc23f9e44.jpg",
+  "shows": "railway wires",
+  "truth": {
+   "wires": "seen",
+   "gate": "not_seen"
+  },
+  "credit": "Gustav Holmström, CC BY 2.0, https://www.flickr.com/photos/hejgustav/3772280425"
+ },
+ {
+  "photo": "e7e0e98ef4b44110.jpg",
+  "shows": "thin wires in a cloudy sky",
+  "truth": {
+   "wires": "seen",
+   "gate": "not_seen"
+  },
+  "credit": "SPDP, CC BY 2.0, https://www.flickr.com/photos/10068173@N08/3699254290"
+ }
+]
