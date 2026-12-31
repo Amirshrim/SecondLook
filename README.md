@@ -51,7 +51,7 @@ Every push runs five stages, 1 and 2 side by side. Nothing is live yet: stages 3
 | Estimated: a real server | same | same | 10 | 5 | 10 | |
 
 - **CI** is lint, format, types and tests. **Deploy** starts the new image, which creates missing database tables. There are no other migrations yet. **Rollback** starts the last good image again.
-- Caches cut the type check from 11 to 1, and building and pushing from 19 to 9. Caching the packages saves about 1. Tests (7) now take the most.
+- Caches cut the type check from 11 to 1, and the image push from 8 to 2. The image build stays at 7 to 13. Caching the packages saves about 1. Tests (7) now take the most.
 
 ## Amir's decisions
 
