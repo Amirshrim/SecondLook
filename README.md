@@ -31,7 +31,7 @@ Checks: `uv run pytest`, `uv run ruff check`, `uv run ruff format --check`, `uv 
 3. The AI picks answers from the table. Code asks up to five checks he left out, then what the price includes.
 4. Code calculates the hours, the price and what to bring. He agrees or types his own price.
 5. The quote opens in his messaging app and the job is in the log.
-6. After the job he enters the real hours and the right price. After three jobs of the same type and height, the next price uses them.
+6. After the job he enters the real hours and the right price. After three of his own jobs of the same type and height, the next price uses them.
 
 ## Where everything is
 
@@ -46,7 +46,7 @@ Checks: `uv run pytest`, `uv run ruff check`, `uv run ruff format --check`, `uv 
 | `app/schema.sql` | SQL | The three tables: `owners` (rates), `jobs` (the log), `recordings` (what he said) |
 | `app/decision_table.json` | JSON | The questions, answers, hours, warnings, equipment and starting rates |
 | `app/saved_responses.json` | JSON | AI responses for running without a key |
-| `app/sample_jobs.json` | JSON | Three made-up past jobs for the demo. `SAMPLE_JOBS=off` turns them off |
+| `app/sample_jobs.json` | JSON | Three made-up past jobs that fill the log. They never affect a price, and `SAMPLE_JOBS=off` removes them |
 | `web/index.html` | HTML | The screens |
 | `web/style.css` | CSS | How they look |
 | `web/app.js` | JavaScript | Records, sends, and shows what the server returns |
@@ -67,10 +67,12 @@ To change a question, its hours or a warning, edit only `decision_table.json`.
 
 | Mistake | How it was caught | Fix |
 |---|---|---|
-| The questions stopped at five, but calling the function again after five answers brought up the other two, so he got seven | Running the rules twice in a row, as the server does | `8ef32c5` |
-| A trim could be charged $260 for a stump, and the customer's message didn't mention it | Comparing the price lines with the message | `b42fe93` |
-| For the oak it said "Everything goes out by hand" and also "Bring a mini loader" | Reading the oak's price screen on a phone-sized page | `431d949` |
+| The three made-up sample jobs replaced an owner's own rate: he set $350 an hour and got a price at $240 | Reviewer: pricing a 30 to 60 ft pine as a new owner | `b21f06e` |
+| Learning from past jobs priced below their extras gave a price of -$840 | Reviewer: calling the price function with bad past jobs | `82b91bb` |
+| The list stopped at five questions, but calling the function again after five answers brought up the other two, so he got seven | Builder: running the rules twice in a row, as the server does | `8ef32c5` |
+| A trim could be charged $260 for a stump, and the customer's message didn't mention it | Builder: comparing the price lines with the message | `b42fe93` |
+| For the oak it said "Everything goes out by hand" and also "Bring a mini loader" | Builder: reading the oak's price screen on a phone-sized page. The same mistake with a lift was found later by the reviewer | `431d949`, `7b2b7bb` |
 
-These were found by the AI agent that built the product while checking its own work.
+"Builder" is the AI agent that wrote the code, checking its own work. "Reviewer" is a second AI agent that only reviews.
 
 Started 11:26 on 2026-12-31 (Israel time).

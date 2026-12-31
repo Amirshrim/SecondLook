@@ -52,7 +52,10 @@ def test_customer_refusing_a_crane_does_not_close_the_question(phone):
 def test_pine_shows_the_price_with_and_without_a_crane(phone):
     job = phone.post("/api/jobs", data={"text": PINE}).json()
     job = phone.post(f"/api/jobs/{job['id']}/words", data={"text": PINE_ANSWERS}).json()
-    assert [(option["with_crane"], option["price"]) for option in job["options"]] == [(True, 3620), (False, 2600)]
+    assert [(option["with_crane"], option["price"]) for option in job["options"]] == [
+        (True, 3620),
+        (False, 2600),
+    ]
 
 
 def test_changing_an_answer_cancels_the_agreed_price(phone):
