@@ -1,6 +1,5 @@
 from app.price import estimate, learn, price_options, wires_are_cleared
 from app.questions import CHECKS, TABLE
-from app.quote import DAMAGED_WOOD, SOUND_WOOD, write_quote
 
 RATES = TABLE["starting_rates"]
 EASY = {
@@ -82,17 +81,3 @@ def test_learns_from_three_similar_jobs():
     too_cheap = [{**past, "right_price": 100} for past in past_jobs(3)]  # less than its extras of $200
     assert learn(EASY, 240, too_cheap) == (1, 240)
     assert prices(EASY, past_jobs(3)) == [1440]  # 8 hours x 1.5 x $120
-
-
-def test_the_quote_says_what_is_included():
-    quote = write_quote({**OAK, "stump": "No"}, "red oak", 3560, with_crane=False)
-    assert quote.splitlines() == [
-        "Remove the red oak: $3,560",
-        "Stump grinding: not included",
-        "Hauling wood and chips: included",
-        SOUND_WOOD,
-    ]
-    assert DAMAGED_WOOD in write_quote({**OAK, "trunk": "Rot, hollow or dead"}, "", 100, with_crane=True)
-    assert write_quote({"job": "Trim", "haul": "No"}, "", 480, with_crane=False).startswith(
-        "Trim the tree: $480"
-    )

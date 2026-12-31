@@ -41,3 +41,19 @@ CREATE TABLE IF NOT EXISTS recordings (
     text      TEXT,
     is_read   INTEGER NOT NULL DEFAULT 0
 );
+
+-- What he told us about his business. It appears on every quote.
+CREATE TABLE IF NOT EXISTS businesses (
+    owner_id TEXT PRIMARY KEY REFERENCES owners (id),
+    details  TEXT NOT NULL,            -- JSON: name, phone, valid_days, tax_percent, terms
+    logo     BLOB                      -- a small PNG picture, or empty
+);
+
+-- The quote as the customer got it. If he changes the price, the number stays and the PDF is replaced.
+CREATE TABLE IF NOT EXISTS quotes (
+    job_id           INTEGER PRIMARY KEY REFERENCES jobs (id),
+    number           INTEGER NOT NULL,  -- 1, 2, 3 for each owner
+    customer_address TEXT NOT NULL,
+    customer_phone   TEXT NOT NULL,
+    pdf              BLOB NOT NULL
+);
