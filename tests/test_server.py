@@ -84,6 +84,16 @@ def test_failed_ai_keeps_the_words_and_he_can_go_on(phone, monkeypatch):
     assert job["answers"]["under"] == "Nothing"  # what he tapped is not replaced
 
 
+def test_an_unreadable_ai_reply_keeps_the_words(phone, monkeypatch):
+    def unreadable_reply(**_):
+        raise ValueError("not JSON")
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setattr(understand.openai_client().responses, "parse", unreadable_reply)
+    job = phone.post("/api/jobs", data={"text": OAK}).json()
+    assert "saved" in job["problem"] and job["has_unread"]
+
+
 def test_a_recording_without_a_key_is_kept(phone):
     job = phone.post("/api/jobs", files={"audio": ("recording.webm", b"sound")}).json()
     assert "saved" in job["problem"] and job["has_unread"]

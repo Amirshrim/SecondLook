@@ -79,6 +79,10 @@ async function send(method, address, body, tryAgain) {
       headers: body && !isForm ? { "Content-Type": "application/json" } : {},
       body: isForm || !body ? body : JSON.stringify(body),
     });
+    if (response.status >= 500) {
+      notify("The server had a problem. What you sent may be saved, so check the Log first.");
+      return null;
+    }
     const answer = await response.json();
     if (response.ok) return answer;
     notify(typeof answer.detail === "string" ? answer.detail : "Check the numbers and try again.");
