@@ -316,7 +316,7 @@ function showJob(newJob) {
 const chosenOption = () => job.options.find((option) => option.with_crane === withCrane) ?? job.options[0];
 
 // There are wires, or he isn't sure, and he hasn't called the utility yet.
-const wiresStopUs = () => "wires" in job.answers && job.options.length === 0;
+const wiresStopUs = () => "wires" in job.answers && job.answers.wires !== "None" && !job.utility_called;
 
 // Shows the price at the top. It counts to the new number, so he sees what his answer changed.
 function showLivePrice(option, openQuestions) {
@@ -324,7 +324,7 @@ function showLivePrice(option, openQuestions) {
   place.className = option ? "" : "no-price";
   if (!option) {
     place.textContent = wiresStopUs() ? "Call the utility first" : "No price yet";
-    find("price-status").textContent = wiresStopUs() ? "No price near live wires." : "It shows once we know about wires.";
+    find("price-status").textContent = wiresStopUs() ? "No price near live wires." : "It shows once we know the job and the wires.";
     priceOnScreen = 0;
     return;
   }
