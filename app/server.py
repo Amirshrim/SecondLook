@@ -173,7 +173,7 @@ def describe_job(job: dict[str, Any], owner_id: str, problem: str | None = None)
         "problem": problem,
         "has_unread": bool(storage.load_unread_recordings(job["id"])),
         "question": question,
-        "warnings": warnings(answers),
+        "warnings": warnings(answers, job["utility_called"]),
         "options": price_options(answers, rates_of(owner_id), past_jobs) if ready else [],
     }
 

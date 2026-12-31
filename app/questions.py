@@ -42,7 +42,11 @@ def next_question(chosen: list[str], answers: dict[str, str]) -> str | None:
     return next((name for name in chosen if name not in answers), None)
 
 
-# Collects the warning that belongs to each risky answer.
-def warnings(answers: dict[str, str]) -> list[str]:
-    all_warnings = [FACTORS[name].get("warn", {}).get(answer) for name, answer in answers.items()]
+# Collects the warning that belongs to each risky answer. The one about wires ends when the utility was called.
+def warnings(answers: dict[str, str], utility_called: bool) -> list[str]:
+    all_warnings = [
+        FACTORS[name].get("warn", {}).get(answer)
+        for name, answer in answers.items()
+        if not (name == "wires" and utility_called)
+    ]
     return [warning for warning in all_warnings if warning]
