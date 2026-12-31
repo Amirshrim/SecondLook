@@ -1,5 +1,5 @@
 # What runs in production. Start or update it from this folder with: docker compose up --detach --wait
-# Settings that come from outside: VERSION (which commit to run), DOMAIN and OPENAI_API_KEY.
+# Settings that come from outside: VERSION (such as v31), DOMAIN and OPENAI_API_KEY.
 # HTTPS_PORT is only for a machine where the usual port, 443, is taken.
 
 # The saved jobs' disk is named after this, so changing it would start with an empty log.

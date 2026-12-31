@@ -29,7 +29,8 @@ Once the wires are cleared, the price follows every answer. If he mentions somet
 | `app/decision_table.json`, `app/saved_responses.json`, `app/sample_jobs.json` | JSON | Questions, hours, warnings, equipment and rates, changed only here; real AI responses for running without a key; made-up projects |
 | `web/index.html`, `web/style.css`, `web/app.js` | HTML, CSS, JavaScript | The screens, how they look, and what the buttons do |
 | `tests/`, `pyproject.toml`, `uv.lock` | Python, TOML | Checks the rules and the whole workflow; the packages and their versions |
-| `.github/workflows/pipeline.yml`, `deploy/Dockerfile`, `deploy/compose.yaml` | YAML, Dockerfile | What runs on every push; packs the app; runs it with https and a disk |
+| `.github/workflows/ci.yml`, `.github/workflows/deploy.yml` | YAML | Tests every change and builds a version; deploys a version by hand |
+| `deploy/Dockerfile`, `deploy/compose.yaml` | Dockerfile, YAML | Packs the app; runs it with https and a disk |
 
 ## How the AI is kept in check
 
@@ -41,20 +42,19 @@ Once the wires are cleared, the price follows every answer. If he mentions somet
 
 ## From merge to live
 
-| Three real runs, in seconds | Checks | Image | Deploy, dry run | Whole run |
-|---|---|---|---|---|
-| [Branch, cold cache](https://github.com/Amirshrim/SecondLook/actions/runs/52952018815/attempts/1) | 21 | 21 | 16 | 46 |
-| [Branch, warm cache](https://github.com/Amirshrim/SecondLook/actions/runs/52952264321/attempts/1) | 15 | 37 | 16 | 60 |
-| [The merge to main](https://github.com/Amirshrim/SecondLook/actions/runs/52954598574), cold | 16 | 22 | 16 | 44 |
+1. **Every pull request to main** is checked: lint, format, types, tests, and the image must build.
+2. **Every change on main** is checked again. If it passes, the image is saved as a new version, such as `v31`.
+3. **Deploying is by hand:** Actions > Deploy > Run workflow, and type a version. It starts that image and checks that it answers. To roll back, deploy an older version. For now the server is a **mock**, a temporary machine of GitHub's.
 
-The image build (9 to 27) and type check (5 to 9) take the most. uv and side-by-side jobs save time, the package cache doesn't.
+| Step, in seconds | [Cold cache](https://github.com/Amirshrim/SecondLook/actions/runs/52978756547) | [Warm cache](https://github.com/Amirshrim/SecondLook/actions/runs/52978910912) | On a real server |
+|---|---|---|---|
+| Lint, format, types and tests | 17 | 9 | same |
+| Build the image; [save it](https://github.com/Amirshrim/SecondLook/actions/runs/52976970264/attempts/1) | 15; 8 | 15; 2 | same |
+| Whole CI run, with setup, without saving | 51 | 39 | same |
+| Deploy ([trial run](https://github.com/Amirshrim/SecondLook/actions/runs/52978756558)); health check | 14; under 1 | | 10; 5, estimated |
+| Rollback, the same steps with an older version | | | 10, estimated |
 
-| From merge to a running, checked version: 44 s | Time | |
-|---|---|---|
-| Lint, format, types and tests; the image is built and pushed at the same time | 16 s; 22 s | measured |
-| Deploy. No database migrations yet | 16 s | measured, dry run on GitHub's machine |
-| Health check | under 1 s; about 5 s on a real server | measured; estimated |
-| Rollback: re-run the deploy job of an older run | 15 s | measured, dry run on a branch |
+Starting the app creates missing database tables; there are no other migrations yet. The type check's cache saves most, 9 to 1; caching the packages saves about 1. A failing pull request shows red, but GitHub's free plan can't block merging it in a private repository.
 
 ## Amir's decisions
 
