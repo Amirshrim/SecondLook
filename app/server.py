@@ -317,7 +317,7 @@ def agree_on_price(owner_id: Owner, job: Job, agreed: AgreedPrice) -> dict[str, 
             "address": agreed.customer_address,
             "phone": agreed.customer_phone,
         },
-        sections=quote_sections(*what_he_agreed, rates_of(owner_id)),
+        sections=quote_sections(*what_he_agreed, rates_of(owner_id), calculated_price=option["price"]),
         price=agreed.price,
         note=wood_note(job["answers"]),
     )

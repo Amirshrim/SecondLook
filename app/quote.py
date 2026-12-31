@@ -23,13 +23,18 @@ def name_job(answers: dict[str, str], tree: str, with_crane: bool) -> str:
 
 
 # Splits the agreed price into lines under two headings. A line has a price, or says "Included" or "Not included".
+# If he agreed to less than we calculated, the extras get no price of their own, or the tree itself would look too cheap.
 def quote_sections(
-    answers: dict[str, str], tree: str, price: int, with_crane: bool, rates: dict[str, int]
+    answers: dict[str, str],
+    tree: str,
+    price: int,
+    with_crane: bool,
+    rates: dict[str, int],
+    calculated_price: int,
 ) -> dict[str, list[dict[str, Any]]]:
-    extras = {name: rates[name] for name in INCLUDED if answers.get(name) == "Yes"}
-    job_price = price - sum(extras.values())
-    if job_price <= 0:  # he agreed to less than the extras cost, so they get no price of their own
-        job_price, extras = price, {}
+    extras = {}
+    if price >= calculated_price:
+        extras = {name: rates[name] for name in INCLUDED if answers.get(name) == "Yes" and rates[name] > 0}
 
     lines = {}
     for name in INCLUDED:
@@ -37,7 +42,7 @@ def quote_sections(
             without_price = "Included" if answers[name] == "Yes" else "Not included"
             lines[name] = {"what": FACTORS[name]["label"], "price": extras.get(name, without_price)}
 
-    job_line = {"what": name_job(answers, tree, with_crane), "price": job_price}
+    job_line = {"what": name_job(answers, tree, with_crane), "price": price - sum(extras.values())}
     sections = {
         "Tree work": [job_line] + ([lines["stump"]] if "stump" in lines else []),
         "Cleanup": [lines["haul"]] if "haul" in lines else [],

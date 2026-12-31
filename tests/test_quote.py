@@ -6,7 +6,7 @@ BUSINESS = {"name": "Tall Oak Tree Care", "phone": "555-0100", "tax_percent": 0}
 
 
 def test_the_lines_add_up_to_the_agreed_price():
-    sections = quote_sections(OAK, "red oak", 3560, False, RATES)
+    sections = quote_sections(OAK, "red oak", 3560, False, RATES, calculated_price=3560)
     assert sections == {
         "Tree work": [
             {"what": "Remove the red oak", "price": 3360},
@@ -16,14 +16,19 @@ def test_the_lines_add_up_to_the_agreed_price():
     }
 
 
-def test_a_price_below_the_extras_shows_them_as_included():
-    sections = quote_sections({"job": "Trim", "haul": "Yes"}, "", 150, False, RATES)
-    assert sections["Tree work"] == [{"what": "Trim the tree", "price": 150}]
+def test_a_lower_price_shows_the_extras_as_included():
+    sections = quote_sections({"job": "Trim", "haul": "Yes"}, "", 210, False, RATES, calculated_price=680)
+    assert sections["Tree work"] == [{"what": "Trim the tree", "price": 210}]
+    assert sections["Cleanup"] == [{"what": "Hauling wood and chips", "price": "Included"}]
+
+
+def test_an_extra_he_does_for_free_is_included():
+    sections = quote_sections(OAK, "", 3360, False, {**RATES, "haul": 0}, calculated_price=3360)
     assert sections["Cleanup"] == [{"what": "Hauling wood and chips", "price": "Included"}]
 
 
 def test_the_crane_is_named_but_its_cost_is_not():
-    sections = quote_sections({"job": "Removal"}, "pine", 3620, True, RATES)
+    sections = quote_sections({"job": "Removal"}, "pine", 3620, True, RATES, calculated_price=3620)
     assert sections == {"Tree work": [{"what": "Remove the pine, with a crane", "price": 3620}]}
 
 
