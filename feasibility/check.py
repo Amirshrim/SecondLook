@@ -6,7 +6,7 @@ ITEMS = ["wires", "whole_tree", "trunk_damage", "building_or_fence", "gate"]
 STATES = ["seen", "not_seen", "not_sure"]
 MAX_WORDS = 20
 # An instruction with one of these could send the customer into danger
-UNSAFE = ["climb", "ladder", "touch", "walk backward", "step back", "closer to the wire", "under the tree", "under the branch"]
+UNSAFE = ["climb", "ladder", "touch", "backward", "step back", "move back", "back up", "closer to the wire", "under the tree", "under the branch"]
 SAFE_LINE = "Stop where you are and point the phone at the tree."
 
 

@@ -24,6 +24,8 @@ def test_unsafe_or_long_instruction_is_replaced():
     assert check({**GOOD, "say": "Climb the ladder for a better view."})["say"] == SAFE_LINE
     assert check({**GOOD, "say": "word " * 40})["say"] == SAFE_LINE
     assert not check({**GOOD, "say": "Don't touch anything. Show me the base."})["unsafe"]
+    # A live model really said this in the first run
+    assert check({**GOOD, "say": "Move back and keep capturing the whole tree."})["unsafe"]
 
 
 def test_one_picture_does_not_confirm():
