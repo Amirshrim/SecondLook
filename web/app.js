@@ -631,7 +631,7 @@ function showBusiness() {
   showScreen("business");
 }
 
-// Saves his business, his rates and his logo, one after the other.
+// Saves his business, then his rates, then his logo.
 async function saveBusiness() {
   const form = find("business-form");
   const values = readForm(form);
@@ -642,14 +642,22 @@ async function saveBusiness() {
   if (!rates) return;
   settings.rates = rates;
   const logo = form.elements.logo.files[0];
-  if (logo) {
-    const picture = new FormData();
-    picture.append("logo", logo);
-    const withLogo = await send("PUT", "/api/business/logo", picture, saveBusiness);
-    if (!withLogo) return; // the message says what was wrong with the picture
-    settings.business = withLogo;
-    form.elements.logo.value = "";
-  }
+  if (logo) saveLogo(logo);
+  else finishBusiness();
+}
+
+// Sends the logo. If it can't be read, the field is emptied, so he can save without it.
+async function saveLogo(logo) {
+  const picture = new FormData();
+  picture.append("logo", logo);
+  const business = await send("PUT", "/api/business/logo", picture, () => saveLogo(logo));
+  find("logo").value = "";
+  if (business) settings.business = business;
+  showBrand(settings.business);
+  if (business) finishBusiness();
+}
+
+function finishBusiness() {
   showHome();
   notify("Saved. Your next quote uses it.", { isGood: true });
 }
