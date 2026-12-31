@@ -17,7 +17,7 @@ from app.questions import FACTORS, TABLE, choose_questions, keep_valid, next_que
 from app.quote import write_quote
 from app.understand import SAVED_RESPONSES, AIFailed, has_key, transcribe, understand
 
-MAX_AUDIO_BYTES = 10_000_000  # about ten minutes of speech
+MAX_AUDIO_BYTES = 10_000_000  # a safety net: the phone already stops recording after two minutes
 ONE_YEAR = 365 * 24 * 60 * 60
 
 load_dotenv()  # reads the AI key from the .env file, if there is one
@@ -114,6 +114,11 @@ def save_answers(job: dict[str, Any], new_answers: dict[str, str], new_words: di
     storage.update_job(job["id"], **{column: job[column] for column in columns})
 
 
+# Checks if he tapped this answer. A tapped answer has no words behind it, and it wins over what the AI heard.
+def was_tapped(job: dict[str, Any], name: str) -> bool:
+    return name in job["answers"] and name not in job["heard_words"]
+
+
 # Reads everything the AI hasn't read yet. If the AI fails, the recording stays saved and the problem is returned.
 def read_recordings(job: dict[str, Any]) -> str | None:
     try:
@@ -123,10 +128,7 @@ def read_recordings(job: dict[str, Any]) -> str | None:
                 text = transcribe(recording["audio"], recording["file_name"])
                 storage.save_transcript(recording["id"], text)
             tree, heard, words = understand(text, recording["question"])
-            tapped = (
-                job["answers"].keys() - job["heard_words"].keys()
-            )  # what he tapped wins over what we heard
-            heard = {name: answer for name, answer in heard.items() if name not in tapped}
+            heard = {name: answer for name, answer in heard.items() if not was_tapped(job, name)}
             save_answers(job, heard, {name: words[name] for name in heard})
             if tree:
                 job["tree"] = tree
@@ -140,7 +142,7 @@ def read_recordings(job: dict[str, Any]) -> str | None:
 # Saves what he said or typed, then lets the AI read it.
 def add_words(job: dict[str, Any], text: str, audio: UploadFile | None, question: str | None) -> str | None:
     refuse_if_finished(job)
-    sound = audio.file.read(MAX_AUDIO_BYTES + 1) if audio else None
+    sound = audio.file.read() if audio else None
     storage.add_recording(job["id"], text or None, sound, audio.filename if audio else None, question)
     return read_recordings(job)
 
@@ -156,19 +158,19 @@ def check_words(text: Annotated[str, Form(max_length=2_000)] = "", audio: Upload
 # Builds everything the phone shows about one job.
 def describe_job(job: dict[str, Any], owner_id: str, problem: str | None = None) -> dict[str, Any]:
     answers, chosen = job["answers"], job["chosen_questions"]
-    question = next_question(chosen, answers)
+    name = next_question(chosen, answers)
+    question = None
+    if name:
+        number = len([asked for asked in chosen if asked in answers]) + 1
+        question = {**FACTORS[name], "number": number, "total": len(chosen)}
+
     ready = question is None and wires_are_cleared(answers, job["utility_called"])
     past_jobs = [past for past in storage.load_jobs(owner_id) if past["actual_hours"] is not None]
     return {
         **job,
         "problem": problem,
         "has_unread": bool(storage.load_unread_recordings(job["id"])),
-        "question": question
-        and {
-            **FACTORS[question],
-            "number": sum(name in answers for name in chosen) + 1,
-            "total": len(chosen),
-        },
+        "question": question,
         "warnings": warnings(answers),
         "options": price_options(answers, rates_of(owner_id), past_jobs) if ready else [],
     }

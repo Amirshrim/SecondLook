@@ -11,11 +11,12 @@ HOURS_PER_DAY = 8  # assumption
 
 # Lists the hours line by line: the tree itself, then what each answer adds.
 def hour_lines(answers: dict[str, str], with_crane: bool) -> list[dict[str, Any]]:
+    # On a removal, a check he skipped counts as "Not sure", so skipping never lowers the price.
     counted = dict(answers)
-    if (
-        answers["job"] == "Removal"
-    ):  # a check he skipped counts as "Not sure", so skipping never lowers the price
-        counted = {**{name: "Not sure" for name in CHECKS}, **answers}
+    if answers["job"] == "Removal":
+        for name in CHECKS:
+            if name not in counted:
+                counted[name] = "Not sure"
     added = {name: FACTORS[name].get("add_hours", {}).get(answer, 0) for name, answer in counted.items()}
 
     if "drag" in added and "access" in added:  # both slow the same hauling, so only the larger one counts
