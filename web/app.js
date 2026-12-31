@@ -1,0 +1,345 @@
+// The phone page. It shows what the server sends and sends back what he says or taps.
+// All the decisions and all the math are on the server.
+
+const LONGEST_RECORDING = 120000; // two minutes, in milliseconds
+
+let settings; // rates, questions and examples, loaded once when the page opens
+let job; // the job on the screen
+let withCrane; // which price option he picked
+
+const find = (id) => document.getElementById(id);
+const dollars = (amount) => "$" + amount.toLocaleString("en-US");
+
+// --- Small helpers ---
+
+// Creates one piece of the page. Text is always set as plain text, never as HTML.
+function make(tag, text, className = "") {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  element.className = className;
+  return element;
+}
+
+// Creates a button that does something when tapped.
+function makeButton(text, onTap, className = "") {
+  const button = make("button", text, className);
+  button.type = "button";
+  button.onclick = onTap;
+  return button;
+}
+
+// Creates a line with text on the left and a number on the right.
+function makeLine(left, right) {
+  const line = make("span", "", "line");
+  line.append(make("span", left), make("span", right));
+  return line;
+}
+
+// Shows only these parts of the page.
+function showScreen(...ids) {
+  for (const section of document.querySelectorAll("main section")) {
+    section.hidden = !ids.includes(section.id);
+  }
+  window.scrollTo(0, 0);
+}
+
+// Shows a message at the top, or hides it when there is nothing to say.
+function notify(text = "", tryAgain = null) {
+  find("notice").textContent = text;
+  find("notice").hidden = !text;
+  find("try-again").hidden = !tryAgain;
+  find("try-again").onclick = tryAgain;
+}
+
+// Turns the buttons off while we wait, so nothing is sent twice.
+function setWaiting(isWaiting) {
+  for (const button of document.querySelectorAll("button")) button.disabled = isWaiting;
+}
+
+// Reads a form into an object, with number fields as numbers.
+function readForm(form) {
+  const values = {};
+  for (const input of form.querySelectorAll("input")) {
+    values[input.name] = input.type === "number" ? Number(input.value) : input.value;
+  }
+  return values;
+}
+
+// --- Talking to the server ---
+
+// Sends a request. Returns the answer, or null after showing what went wrong.
+// tryAgain runs if there is no connection and he taps "Try again".
+async function send(method, address, body, tryAgain) {
+  const isForm = body instanceof FormData;
+  setWaiting(true);
+  notify();
+  try {
+    const response = await fetch(address, {
+      method,
+      headers: body && !isForm ? { "Content-Type": "application/json" } : {},
+      body: isForm || !body ? body : JSON.stringify(body),
+    });
+    const answer = await response.json();
+    if (response.ok) return answer;
+    notify(typeof answer.detail === "string" ? answer.detail : "Check the numbers and try again.");
+  } catch {
+    notify("No connection. Stay on this page and try again.", tryAgain);
+  } finally {
+    setWaiting(false);
+  }
+  return null;
+}
+
+// Sends something about the current job and shows the result.
+async function sendJob(method, address, body) {
+  const answer = await send(method, address, body, () => sendJob(method, address, body));
+  if (answer) showJob(answer);
+}
+
+// Sends his words: a new job from the first screen, or answers to the job on the screen.
+function sendWords(words) {
+  const form = new FormData();
+  if (words instanceof Blob) {
+    const fileType = words.type.split("/")[1].split(";")[0]; // "audio/webm;codecs=opus" becomes "webm"
+    form.append("audio", words, "recording." + fileType);
+  } else {
+    form.append("text", words);
+  }
+  if (job) form.append("question", job.question.id);
+  sendJob("POST", job ? `/api/jobs/${job.id}/words` : "/api/jobs", form);
+}
+
+function sendAnswers(answers) {
+  sendJob("PUT", `/api/jobs/${job.id}/answers`, { answers });
+}
+
+// --- Recording ---
+
+// Starts recording. Tapping the same button again stops it and sends it.
+async function startRecording() {
+  const button = find("record-button");
+  let microphone;
+  try {
+    microphone = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    notify("The microphone is not available here. Type it instead.");
+    return;
+  }
+  const recorder = new MediaRecorder(microphone);
+  const pieces = [];
+  recorder.ondataavailable = (event) => pieces.push(event.data);
+  recorder.onstop = () => {
+    clearTimeout(timer);
+    setWaiting(false);
+    microphone.getTracks().forEach((track) => track.stop());
+    button.textContent = "Record";
+    button.classList.remove("recording");
+    button.onclick = startRecording;
+    sendWords(new Blob(pieces, { type: recorder.mimeType }));
+  };
+  const timer = setTimeout(() => recorder.stop(), LONGEST_RECORDING);
+  recorder.start();
+  setWaiting(true); // only the record button works until he finishes
+  button.disabled = false;
+  button.textContent = "Recording. Tap to finish";
+  button.classList.add("recording");
+  button.onclick = () => recorder.stop();
+}
+
+// Shows the example buttons, when the server has no AI key. They fill in the text, and he sends it.
+function showExamples(kind) {
+  const examples = settings.examples.filter((example) => example.kind === kind);
+  find("examples").replaceChildren(
+    ...examples.map((example) =>
+      makeButton("Example: " + example.title, () => {
+        document.querySelector("#speak details").open = true;
+        find("typed-text").value = example.text;
+      }),
+    ),
+  );
+}
+
+// --- The screens ---
+
+function showRates() {
+  for (const [name, amount] of Object.entries(settings.rates)) find("rates-form").elements[name].value = amount;
+  showScreen("rates");
+}
+
+function showRecord() {
+  job = null;
+  find("typed-text").value = "";
+  showExamples("job");
+  showScreen("record", "speak");
+}
+
+// Shows the right screen for where this job stands.
+function showJob(newJob) {
+  const sameQuestion = job?.question && job.question.id === newJob.question?.id;
+  job = newJob;
+  find("typed-text").value = "";
+  if (job.price) return showQuote();
+
+  showHeard();
+  if (job.question) showQuestion();
+  else showPrice();
+
+  if (job.has_unread) {
+    const readAgain = () => sendJob("POST", `/api/jobs/${job.id}/read`);
+    notify((job.problem || "Part of what you said was not read yet.") + " You can also tap the answers.", readAgain);
+  } else if (sameQuestion) {
+    notify("I didn't catch an answer to this one. Say it again or tap it.");
+  }
+}
+
+function showQuestion() {
+  const { id, question, answers, number, total } = job.question;
+  find("question-count").textContent = total ? `Question ${number} of ${total}` : "First";
+  find("question-text").textContent = question;
+  find("question-answers").replaceChildren(
+    ...answers.map((answer) => makeButton(answer, () => sendAnswers({ [id]: answer }))),
+  );
+  showExamples("answers");
+  showScreen("question", "speak", "heard");
+}
+
+// Lists every answer with a menu to correct it, and the words it came from.
+function showHeard() {
+  const isRelevant = (factor) =>
+    factor.id in job.answers || (job.answers.job === "Removal" && factor.id !== job.question?.id);
+  find("heard-answers").replaceChildren(
+    ...settings.factors.filter(isRelevant).map((factor) => {
+      const label = make("label", factor.label);
+      const menu = make("select", "");
+      if (!(factor.id in job.answers)) menu.append(new Option("Not checked", ""));
+      menu.append(...factor.answers.map((answer) => new Option(answer, answer)));
+      menu.value = job.answers[factor.id] ?? "";
+      menu.onchange = () => sendAnswers({ [factor.id]: menu.value });
+      label.append(menu);
+      if (job.heard_words[factor.id]) label.append(make("span", `You said: "${job.heard_words[factor.id]}"`, "small"));
+      return label;
+    }),
+  );
+}
+
+function showPrice() {
+  const hasPrice = job.options.length > 0;
+  find("warnings").replaceChildren(...job.warnings.map((warning) => make("li", warning)));
+  find("utility-called").hidden = hasPrice;
+  find("agree-form").hidden = !hasPrice;
+  find("options").replaceChildren(...job.options.map(makeOption));
+  find("agree-form").elements.tree.value = job.tree;
+  find("agree-form").elements.customer.value = job.customer;
+  if (hasPrice) chooseOption(0);
+  showScreen("price", "heard");
+}
+
+// Builds one price card: the price, the hours line by line, and what to bring.
+function makeOption(option, index) {
+  const card = makeButton("", () => chooseOption(index), "option");
+  if (job.options.length > 1) card.append(make("strong", option.with_crane ? "With a crane" : "Without a crane"));
+  const days = option.days === 1 ? "1 day" : `${option.days} days`;
+  card.append(
+    make("span", dollars(option.price), "big-price"),
+    make("span", `${option.hours} hours, about ${days}`),
+    ...option.hour_lines.map((line) => makeLine(line.what, `${line.hours} h`)),
+    makeLine(`${option.hours} h x ${dollars(option.crew_rate)}`, dollars(option.price - option.extras_cost)),
+    ...option.extras.map((extra) => makeLine(extra.what, dollars(extra.dollars))),
+    make("span", "Bring: " + option.bring.join(", "), "small"),
+  );
+  return card;
+}
+
+// Marks the chosen card and puts its price in the form, where he can change it.
+function chooseOption(index) {
+  withCrane = job.options[index].with_crane;
+  find("agree-form").elements.price.value = job.options[index].price;
+  [...find("options").children].forEach((card, position) => {
+    card.setAttribute("aria-pressed", position === index);
+  });
+}
+
+function showQuote() {
+  const isFinished = job.actual_hours !== null;
+  find("quote-text").textContent = job.quote;
+  find("text-customer").href = "sms:?&body=" + encodeURIComponent(job.quote);
+  find("change-quote").hidden = isFinished;
+  find("result-form").hidden = isFinished;
+  find("result-form").reset();
+  find("result-form").elements.right_price.value = job.price;
+  find("result-text").textContent = isFinished ? describeResult(job) : "";
+  showScreen("quote");
+}
+
+const describeResult = (done) =>
+  `Quoted ${done.hours} hours, took ${done.actual_hours}. Right price: ${dollars(done.right_price)}.`;
+
+// Shows all his jobs. Tapping one opens it where he left it.
+async function showLog() {
+  const jobs = await send("GET", "/api/jobs", null, showLog);
+  if (!jobs) return;
+  const describeStatus = (saved) => {
+    if (!saved.price) return "Not finished. Tap to go on.";
+    return saved.actual_hours === null ? "Quoted. Tap after the job to add the real hours." : describeResult(saved);
+  };
+  find("log-jobs").replaceChildren(
+    ...jobs.map((saved) => {
+      const card = makeButton("", () => sendJob("GET", `/api/jobs/${saved.id}`));
+      const name = [saved.tree || "tree", saved.customer].filter(Boolean).join(", ");
+      card.append(makeLine(name, saved.price ? dollars(saved.price) : "Draft"));
+      card.append(make("span", describeStatus(saved), "small"));
+      return card;
+    }),
+  );
+  showScreen("log");
+}
+
+// --- Connecting the buttons and opening the page ---
+
+const screens = { record: showRecord, log: showLog, rates: showRates };
+for (const button of document.querySelectorAll("[data-goto]")) {
+  button.onclick = () => {
+    notify();
+    screens[button.dataset.goto]();
+  };
+}
+
+find("record-button").onclick = startRecording;
+
+find("type-form").onsubmit = (event) => {
+  event.preventDefault();
+  sendWords(find("typed-text").value);
+};
+
+find("rates-form").onsubmit = async (event) => {
+  event.preventDefault();
+  const rates = await send("PUT", "/api/rates", readForm(event.target), () => event.target.requestSubmit());
+  if (!rates) return;
+  settings.rates = rates;
+  showRecord();
+};
+
+find("utility-called").onclick = () =>
+  sendJob("PUT", `/api/jobs/${job.id}/answers`, { utility_called: true });
+
+find("agree-form").onsubmit = (event) => {
+  event.preventDefault();
+  sendJob("POST", `/api/jobs/${job.id}/agree`, { ...readForm(event.target), with_crane: withCrane });
+};
+
+find("change-quote").onclick = () => sendAnswers({});
+
+find("result-form").onsubmit = (event) => {
+  event.preventDefault();
+  sendJob("POST", `/api/jobs/${job.id}/result`, readForm(event.target));
+};
+
+// Opens the page: the first time he sets his rates, after that he can record right away.
+async function openPage() {
+  settings = await send("GET", "/api/start", null, openPage);
+  if (!settings) return;
+  if (settings.rates_are_set) showRecord();
+  else showRates();
+}
+
+openPage();

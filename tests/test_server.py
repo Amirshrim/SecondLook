@@ -1,0 +1,115 @@
+"""Runs the whole workflow through the server, on saved AI responses."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import server, understand
+from app.understand import SAVED_RESPONSES, AIFailed, Reading
+
+OAK, PINE, OAK_ANSWERS = [saved["text"] for saved in SAVED_RESPONSES]
+
+
+# A new phone on an empty database, with no AI key.
+@pytest.fixture
+def phone(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATABASE_FILE", str(tmp_path / "test.db"))
+    monkeypatch.setenv("OPENAI_API_KEY", "")
+    with TestClient(server.app) as client:
+        yield client
+
+
+def tap(phone, job, answers):
+    return phone.put(f"/api/jobs/{job['id']}/answers", json={"answers": answers}).json()
+
+
+def agree(phone, job, price, with_crane=False):
+    body = {"price": price, "with_crane": with_crane, "tree": job["tree"], "customer": "Maple Street"}
+    return phone.post(f"/api/jobs/{job['id']}/agree", json=body)
+
+
+def quoted_oak(phone):
+    job = phone.post("/api/jobs", data={"text": OAK}).json()
+    job = phone.post(f"/api/jobs/{job['id']}/words", data={"text": OAK_ANSWERS, "question": "size"}).json()
+    job = tap(phone, job, {"stump": "No", "haul": "Yes"})
+    return agree(phone, job, job["options"][0]["price"]).json()
+
+
+def test_oak_from_recording_to_log(phone):
+    job = quoted_oak(phone)
+    assert job["quote"].startswith("Remove the red oak: $3,560\nStump grinding: not included")
+    finished = phone.post(f"/api/jobs/{job['id']}/result", json={"actual_hours": 16, "right_price": 4500})
+    assert finished.status_code == 200
+    newest = phone.get("/api/jobs").json()[0]
+    assert (newest["customer"], newest["actual_hours"], newest["right_price"]) == ("Maple Street", 16, 4500)
+    assert phone.put(f"/api/jobs/{job['id']}/answers", json={}).status_code == 409
+
+
+def test_customer_refusing_a_crane_does_not_close_the_question(phone):
+    job = phone.post("/api/jobs", data={"text": PINE}).json()
+    assert "crane" in job["chosen_questions"] and "crane" not in job["answers"]
+
+
+def test_changing_an_answer_cancels_the_agreed_price(phone):
+    job = tap(phone, quoted_oak(phone), {"drag": "Short and flat"})
+    assert job["price"] is None and job["options"][0]["hours"] == 12
+
+
+def test_no_price_near_wires_until_the_utility_is_called(phone):
+    job = tap(phone, quoted_oak(phone), {"wires": "Near or touching"})
+    assert job["options"] == [] and agree(phone, job, 100).status_code == 409
+    job = phone.put(f"/api/jobs/{job['id']}/answers", json={"utility_called": True}).json()
+    assert job["options"][0]["hours"] == 16
+
+
+def test_failed_ai_keeps_the_words_and_he_can_go_on(phone, monkeypatch):
+    working_ai = understand.ask_model
+
+    def broken_ai(*_):
+        raise AIFailed("The AI is not answering right now.")
+
+    monkeypatch.setattr(understand, "ask_model", broken_ai)
+    job = phone.post("/api/jobs", data={"text": OAK}).json()
+    assert job["problem"] and job["has_unread"] and job["question"]["id"] == "job"
+    job = tap(phone, job, {"job": "Removal", "under": "Nothing"})
+
+    monkeypatch.setattr(understand, "ask_model", working_ai)
+    job = phone.post(f"/api/jobs/{job['id']}/read").json()
+    assert job["tree"] == "red oak" and not job["has_unread"]
+    assert job["answers"]["under"] == "Nothing"  # what he tapped is not replaced
+
+
+def test_a_recording_without_a_key_is_kept(phone):
+    job = phone.post("/api/jobs", files={"audio": ("recording.webm", b"sound")}).json()
+    assert "saved" in job["problem"] and job["has_unread"]
+
+
+def test_answers_the_ai_made_up_are_dropped(monkeypatch):
+    made_up = [
+        {"question": "wires", "answer": "None", "his_words": "no wires at all"},  # he never said it
+        {"question": "size", "answer": "70 feet", "his_words": "seventy feet"},  # not on the list
+        {"question": "job", "answer": "Removal", "his_words": "Take down"},
+    ]
+    reading = Reading.model_validate({"tree": "white oak", "answers": made_up})
+    monkeypatch.setattr(understand, "ask_model", lambda *_: reading)
+    result = understand.understand("Take down an oak, seventy feet.", None)
+    assert result == ("", {"job": "Removal"}, {"job": "Take down"})
+
+
+def test_bad_input_is_refused(phone):
+    assert phone.post("/api/jobs", data={"text": "  "}).status_code == 422
+    assert phone.post("/api/jobs", data={"text": "a" * 2001}).status_code == 422
+    assert (
+        phone.put("/api/rates", json={"crew_hour": 0, "crane": 1, "stump": 1, "haul": 1}).status_code == 422
+    )
+    assert len(phone.get("/api/jobs").json()) == 3  # only the samples, no empty jobs
+
+
+def test_his_own_rate_sets_the_price(phone):
+    phone.put("/api/rates", json={"crew_hour": 350, "crane": 1500, "stump": 260, "haul": 200})
+    assert "$5,100" in quoted_oak(phone)["quote"]
+
+
+def test_another_phone_cannot_open_the_job(phone):
+    job = quoted_oak(phone)
+    phone.cookies.clear()
+    assert phone.get(f"/api/jobs/{job['id']}").status_code == 404

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Second Look</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <strong>Second Look</strong>
+      <nav>
+        <button data-goto="record">New</button>
+        <button data-goto="log">Log</button>
+        <button data-goto="rates">Rates</button>
+      </nav>
+    </header>
+
+    <p id="notice" role="alert" hidden></p>
+    <button id="try-again" hidden>Try again</button>
+
+    <main>
+      <!-- First visit, and later to change a rate -->
+      <section id="rates" hidden>
+        <h1>What do you charge?</h1>
+        <p>Every price starts from your crew rate. These are starting numbers, so put in your own.</p>
+        <form id="rates-form">
+          <label>Whole crew, one hour ($)<input name="crew_hour" type="number" min="1" inputmode="numeric" required /></label>
+          <label>Crane, one day ($)<input name="crane" type="number" min="0" inputmode="numeric" required /></label>
+          <label>Grinding a stump ($)<input name="stump" type="number" min="0" inputmode="numeric" required /></label>
+          <label>Hauling wood and chips ($)<input name="haul" type="number" min="0" inputmode="numeric" required /></label>
+          <button class="main">Save my rates</button>
+        </form>
+      </section>
+
+      <!-- Step 1: describe the job -->
+      <section id="record" hidden>
+        <h1>Describe the tree</h1>
+        <p>Say it like you'd tell your crew: what tree, where it stands, what's around it.</p>
+      </section>
+
+      <!-- Step 2: only what he left out -->
+      <section id="question" hidden>
+        <p id="question-count"></p>
+        <h1 id="question-text"></h1>
+        <div id="question-answers"></div>
+      </section>
+
+      <!-- Voice or typing, used in steps 1 and 2 -->
+      <section id="speak" hidden>
+        <button id="record-button" class="main">Record</button>
+        <details>
+          <summary>Type instead</summary>
+          <form id="type-form">
+            <textarea id="typed-text" rows="4" maxlength="2000" aria-label="What you want to say"></textarea>
+            <button class="main">Send</button>
+          </form>
+        </details>
+        <div id="examples"></div>
+      </section>
+
+      <!-- Step 3: the price -->
+      <section id="price" hidden>
+        <h1>Before you say a number</h1>
+        <ul id="warnings"></ul>
+        <button id="utility-called" class="main" hidden>I called the utility</button>
+        <div id="options"></div>
+        <form id="agree-form">
+          <label>Your price ($)<input name="price" type="number" min="1" inputmode="numeric" required /></label>
+          <label>Tree<input name="tree" maxlength="60" placeholder="red oak" /></label>
+          <label>Customer or address, for your log<input name="customer" maxlength="100" /></label>
+          <button class="main">Agree and write the quote</button>
+        </form>
+      </section>
+
+      <!-- What was understood, so he can correct it. Shown with steps 2 and 3 -->
+      <section id="heard" hidden>
+        <h2>What I have so far</h2>
+        <div id="heard-answers"></div>
+      </section>
+
+      <!-- Step 4: the quote, and later the real hours -->
+      <section id="quote" hidden>
+        <h1>Quote for the customer</h1>
+        <p id="quote-text"></p>
+        <a id="text-customer" class="main">Text it to the customer</a>
+        <button id="change-quote">Change the price or an answer</button>
+        <form id="result-form">
+          <h2>After the job</h2>
+          <p>The next price learns from this.</p>
+          <label>Hours it really took<input name="actual_hours" type="number" min="0.5" step="0.5" inputmode="decimal" required /></label>
+          <label>The right price would have been ($)<input name="right_price" type="number" min="1" inputmode="numeric" required /></label>
+          <button class="main">Save</button>
+        </form>
+        <p id="result-text"></p>
+      </section>
+
+      <section id="log" hidden>
+        <h1>Your jobs</h1>
+        <div id="log-jobs"></div>
+      </section>
+    </main>
+  </body>
+</html>

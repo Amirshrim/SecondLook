@@ -1,0 +1,128 @@
+"""Saves and loads everything in one SQLite file. The tables are described in schema.sql."""
+
+import json
+import os
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+APP_FOLDER = Path(__file__).parent
+JSON_COLUMNS = ("answers", "heard_words", "chosen_questions")
+
+
+# Opens the database file, saves the changes at the end and closes it. An error cancels the changes.
+@contextmanager
+def open_database() -> Iterator[sqlite3.Connection]:
+    path = Path(os.environ.get("DATABASE_FILE", "data/secondlook.db"))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    database = sqlite3.connect(path)
+    database.row_factory = sqlite3.Row
+    try:
+        with database:
+            yield database
+    finally:
+        database.close()
+
+
+# Creates the tables the first time the server starts.
+def create_tables() -> None:
+    with open_database() as database:
+        database.executescript((APP_FOLDER / "schema.sql").read_text())
+
+
+# Adds a phone we haven't seen. The sample jobs fill the log for a demo, unless SAMPLE_JOBS is "off".
+def add_owner(owner_id: str) -> None:
+    with open_database() as database:
+        database.execute("INSERT INTO owners (id) VALUES (?)", (owner_id,))
+    if os.environ.get("SAMPLE_JOBS") != "off":
+        for sample in json.loads((APP_FOLDER / "sample_jobs.json").read_text()):
+            update_job(add_job(owner_id), is_sample=True, **sample)
+
+
+def owner_exists(owner_id: str) -> bool:
+    with open_database() as database:
+        return database.execute("SELECT 1 FROM owners WHERE id = ?", (owner_id,)).fetchone() is not None
+
+
+# Loads his rates, or None if he hasn't set them yet.
+def load_rates(owner_id: str) -> dict[str, int] | None:
+    with open_database() as database:
+        row = database.execute("SELECT rates FROM owners WHERE id = ?", (owner_id,)).fetchone()
+    return json.loads(row["rates"]) if row["rates"] else None
+
+
+def save_rates(owner_id: str, rates: dict[str, int]) -> None:
+    with open_database() as database:
+        database.execute("UPDATE owners SET rates = ? WHERE id = ?", (json.dumps(rates), owner_id))
+
+
+# Turns a database row into a job, with the JSON columns unpacked. The owner id works like a password, so it stays here.
+def unpack(row: sqlite3.Row) -> dict[str, Any]:
+    job = {**dict(row), **{column: json.loads(row[column]) for column in JSON_COLUMNS}}
+    del job["owner_id"]
+    return job
+
+
+def add_job(owner_id: str) -> int:
+    with open_database() as database:
+        job_id = database.execute("INSERT INTO jobs (owner_id) VALUES (?)", (owner_id,)).lastrowid
+    assert job_id is not None
+    return job_id
+
+
+# Loads one job. It must belong to this owner, so nobody can open another owner's job by guessing its number.
+def load_job(owner_id: str, job_id: int) -> dict[str, Any] | None:
+    with open_database() as database:
+        row = database.execute(
+            "SELECT * FROM jobs WHERE id = ? AND owner_id = ?", (job_id, owner_id)
+        ).fetchone()
+    return unpack(row) if row else None
+
+
+# Loads all his jobs, newest first.
+def load_jobs(owner_id: str) -> list[dict[str, Any]]:
+    with open_database() as database:
+        rows = database.execute(
+            "SELECT * FROM jobs WHERE owner_id = ? ORDER BY id DESC", (owner_id,)
+        ).fetchall()
+    return [unpack(row) for row in rows]
+
+
+# Changes the given columns of one job. The column names come from our code, never from the phone.
+def update_job(job_id: int, **changes: Any) -> None:
+    values = [json.dumps(value) if column in JSON_COLUMNS else value for column, value in changes.items()]
+    columns = ", ".join(f"{column} = ?" for column in changes)
+    with open_database() as database:
+        database.execute(f"UPDATE jobs SET {columns} WHERE id = ?", (*values, job_id))
+
+
+def add_recording(
+    job_id: int, text: str | None, audio: bytes | None, file_name: str | None, question: str | None
+) -> None:
+    with open_database() as database:
+        database.execute(
+            "INSERT INTO recordings (job_id, text, audio, file_name, question) VALUES (?, ?, ?, ?, ?)",
+            (job_id, text, audio, file_name, question),
+        )
+
+
+# Loads what the AI hasn't read yet, oldest first.
+def load_unread_recordings(job_id: int) -> list[dict[str, Any]]:
+    with open_database() as database:
+        rows = database.execute(
+            "SELECT * FROM recordings WHERE job_id = ? AND NOT is_read ORDER BY id", (job_id,)
+        )
+        return [dict(row) for row in rows]
+
+
+# Keeps the text of a recording and deletes the sound, which is no longer needed.
+def save_transcript(recording_id: int, text: str) -> None:
+    with open_database() as database:
+        database.execute("UPDATE recordings SET text = ?, audio = NULL WHERE id = ?", (text, recording_id))
+
+
+def mark_as_read(recording_id: int) -> None:
+    with open_database() as database:
+        database.execute("UPDATE recordings SET is_read = 1 WHERE id = ?", (recording_id,))

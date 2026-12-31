@@ -1,0 +1,17 @@
+[
+  {
+    "tree": "silver maple", "customer": "Sample: Birch Lane",
+    "answers": {"job": "Removal", "size": "30 to 60 ft", "wires": "None", "under": "Nothing", "crane": "No", "drag": "Short and flat", "access": "Truck or loader", "stump": "No", "haul": "No"},
+    "price": 1200, "hours": 5, "hours_before_learning": 5, "extras_cost": 0, "actual_hours": 6, "right_price": 1440
+  },
+  {
+    "tree": "white pine", "customer": "Sample: Cedar Court",
+    "answers": {"job": "Removal", "size": "30 to 60 ft", "wires": "None", "under": "House, pool or fence", "crane": "No", "drag": "Short and flat", "access": "Truck or loader", "stump": "No", "haul": "Yes"},
+    "price": 1880, "hours": 7, "hours_before_learning": 7, "extras_cost": 200, "actual_hours": 8.5, "right_price": 2240
+  },
+  {
+    "tree": "sweetgum", "customer": "Sample: Hill Road",
+    "answers": {"job": "Removal", "size": "30 to 60 ft", "wires": "None", "under": "Nothing", "crane": "No", "drag": "Long or sloped", "access": "Truck or loader", "stump": "No", "haul": "No"},
+    "price": 1680, "hours": 7, "hours_before_learning": 7, "extras_cost": 0, "actual_hours": 8, "right_price": 1920
+  }
+]

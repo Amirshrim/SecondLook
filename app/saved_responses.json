@@ -1,0 +1,39 @@
+[
+  {
+    "title": "Oak by the house", "kind": "job",
+    "text": "Taking out a red oak in the back yard, leans a little toward the house. Gate's 42, we'll drag it.",
+    "response": {
+      "tree": "red oak",
+      "answers": [
+        {"question": "job", "answer": "Removal", "his_words": "taking out"},
+        {"question": "under", "answer": "House, pool or fence", "his_words": "leans a little toward the house"}
+      ]
+    }
+  },
+  {
+    "title": "Pine over a pool", "kind": "job",
+    "text": "Remove a pine over a pool enclosure and haul the debris. Homeowner wants it cheaper, so no crane.",
+    "response": {
+      "tree": "pine",
+      "answers": [
+        {"question": "job", "answer": "Removal", "his_words": "remove"},
+        {"question": "under", "answer": "House, pool or fence", "his_words": "over a pool enclosure"},
+        {"question": "haul", "answer": "Yes", "his_words": "haul the debris"}
+      ]
+    }
+  },
+  {
+    "title": "Oak answers", "kind": "answers",
+    "text": "About seventy feet, no wires. I wouldn't bring a crane. It's a 150 foot drag with a slope, and only people fit through the gate.",
+    "response": {
+      "tree": null,
+      "answers": [
+        {"question": "size", "answer": "60 to 80 ft", "his_words": "about seventy feet"},
+        {"question": "wires", "answer": "None", "his_words": "no wires"},
+        {"question": "crane", "answer": "No", "his_words": "I wouldn't bring a crane"},
+        {"question": "drag", "answer": "Long and sloped", "his_words": "150 foot drag with a slope"},
+        {"question": "access", "answer": "People only", "his_words": "only people fit through the gate"}
+      ]
+    }
+  }
+]
