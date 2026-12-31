@@ -321,7 +321,7 @@ function showJob(newJob) {
 const chosenOption = () => job.options.find((option) => option.with_crane === withCrane) ?? job.options[0];
 
 // There are wires, or he isn't sure, and he hasn't called the utility yet.
-const wiresStopUs = () => "wires" in job.answers && job.answers.wires !== "None" && !job.utility_called;
+const wiresStopUs = () => "wires" in job.answers && !job.wires_cleared;
 
 // Shows the price at the top. It counts to the new number, so he sees what his answer changed.
 function showLivePrice(option, openQuestions) {
@@ -435,8 +435,7 @@ function makeRow(factor, option) {
     detail += factor.id === "under" ? ". The crane handles it" : ". Drag and access share the work, so only the longer one counts";
   }
   row.append(make("span", detail, "small"));
-  const utilityCalled = factor.id === "wires" && job.utility_called;
-  if (factor.warn?.[answer] && !utilityCalled) row.append(make("span", factor.warn[answer], "warning"));
+  if (job.warnings[factor.id]) row.append(make("span", job.warnings[factor.id], "warning"));
   return row;
 }
 
