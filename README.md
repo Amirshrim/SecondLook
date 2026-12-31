@@ -54,7 +54,7 @@ Three of our real runs, in seconds. Checks and image run side by side, then the 
 | [Branch, warm cache](https://github.com/Amirshrim/SecondLook/actions/runs/52952264321/attempts/1) | 15 | 37 | 16 | 60 |
 | [The merge to main](https://github.com/Amirshrim/SecondLook/actions/runs/52954598574), cold | 16 | 22 | 16 | 44 |
 
-Most of the time goes to building the image (9 to 27) and the type check (5 to 9). Tests take 2 to 3. Running the jobs side by side and using uv make it fast. The package cache saves almost nothing, because installing takes a second anyway.
+Most of the time goes to building the image (9 to 27) and the type check (5 to 9). Tests take 2 to 3. Running jobs side by side and uv make it fast. The package cache saves almost nothing: installing takes a second anyway.
 
 | Step | Time | |
 |---|---|---|
@@ -75,7 +75,7 @@ From merge to a running, checked version: 44 s, as a dry run. A real update stop
 
 ## Tools and review log
 
-Claude Code did the work as separate agents: one wrote the product, one reviewed it, one built the pipeline, one teaches Amir the code. Others helped with the PRD, the decision table and checking the quotes.
+Claude Code did the work as separate agents: one wrote the product, one designed and built the screens, one reviewed, one built the pipeline, one teaches Amir the code. Others helped with the PRD, the decision table and the quotes.
 
 | What the AI got wrong | How it was caught | Fix |
 |---|---|---|
@@ -86,7 +86,7 @@ Claude Code did the work as separate agents: one wrote the product, one reviewed
 
 ## Time and what's next
 
-Started 11:26 on 2026-12-31 (Israel time). This version was ready about 1.5 hours later.
+Started 11:26 on 2026-12-31 (Israel time). The first full version was ready about 1.5 hours later, this one after about 3.5.
 
 - **Cut:** sign-in, a Jobber connection, a link the customer can sign.
 - **Breaks first:** the cookie. A cleared browser or a new phone loses his log. Then our guessed hours.
