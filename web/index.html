@@ -35,6 +35,11 @@
       <button id="try-again">Try again</button>
     </div>
 
+    <header>
+      <button id="new-quote">+ New quote</button>
+      <button id="open-business">My business</button>
+    </header>
+
     <main>
       <!-- Step 1: describe the job -->
       <section id="home" class="centered" hidden>
@@ -76,9 +81,9 @@
         <button id="next-step" class="main"></button>
       </section>
 
-      <!-- Step 4: the quote, and later how the job went -->
+      <!-- Step 4: the quote. From Projects it also shows the whole record of the job -->
       <section id="quote" hidden>
-        <h1>Quote for the customer</h1>
+        <h1 id="quote-title"></h1>
         <div class="paper">
           <div data-brand></div>
           <p id="quote-customer"></p>
@@ -89,16 +94,24 @@
         <button id="open-quote">See the PDF</button>
         <button id="how-did-it-go">After the job: how did it go?</button>
         <button id="change-quote" class="plain">Change the price or an answer</button>
-        <p id="result-text"></p>
+        <div id="record">
+          <h2>How it went</h2>
+          <div id="record-result" class="rows"></div>
+          <h2>What you said</h2>
+          <p id="record-said"></p>
+          <h2>What you answered</h2>
+          <div id="record-answers" class="rows"></div>
+        </div>
       </section>
 
-      <section id="log" hidden>
-        <h1>Your jobs</h1>
-        <p>Tell me how each one went. The next price learns from it.</p>
-        <div id="log-jobs"></div>
+      <!-- Every project so far, newest first -->
+      <section id="projects" hidden>
+        <h1>Your projects</h1>
+        <p>Everything you looked at and quoted. Tell me how each one went, and the next price learns from it.</p>
+        <div id="project-cards"></div>
       </section>
 
-      <!-- First visit, and later from the menu: his business and his rates -->
+      <!-- First visit, and later from the button at the top: his business and his rates -->
       <section id="business" hidden>
         <h1>Your business</h1>
         <p>This is the top of every quote. Change it and watch.</p>
@@ -144,15 +157,13 @@
       </section>
     </main>
 
+    <!-- The two windows: the quote he works on now, and every project so far -->
     <nav aria-label="Main">
-      <button data-goto="log">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>Jobs
+      <button id="quote-window">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7" /></svg>Quote
       </button>
-      <button data-goto="home">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>New
-      </button>
-      <button data-goto="business">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11zM10 20v-6h4v6" /></svg>Business
+      <button id="projects-window">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 3h9v11H3z" /></svg>Projects
       </button>
     </nav>
 
