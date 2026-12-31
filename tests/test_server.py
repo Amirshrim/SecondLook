@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from app import remarks, server, storage, understand
+from app.questions import CHECKS
 from app.understand import SAVED_RESPONSES, AIFailed, Reading
 
 OAK, PINE, MAPLE, OAK_ANSWERS, PINE_ANSWERS = [saved["text"] for saved in SAVED_RESPONSES]
@@ -132,7 +133,8 @@ def test_something_outside_the_table_adds_only_the_hours_he_gives(phone):
     assert job["question"] is None and agree(phone, job, 1200).status_code == 409  # he didn't say yet
 
     address = f"/api/jobs/{job['id']}/answers"
-    assert phone.put(address, json={"remark_hours": {nest["id"]: -1}}).status_code == 422
+    for refused in (-1, 0.25):
+        assert phone.put(address, json={"remark_hours": {nest["id"]: refused}}).status_code == 422
     skipped = phone.put(address, json={"remark_hours": {nest["id"]: 0}}).json()
     assert skipped["options"][0]["hours"] == hours_without_it
     job = phone.put(address, json={"remark_hours": {nest["id"]: 1.5}}).json()
@@ -190,6 +192,50 @@ def test_his_own_question_said_again_is_not_a_second_question(phone, monkeypatch
     assert [(remark["words"], remark["hours"]) for remark in other_words["remarks"]] == [
         ("a wasp nest up top", 1.5)
     ]
+
+
+def learn_question(phone, words, hours):
+    job = phone.post("/api/jobs", data={"text": PINE}).json()
+    storage.add_remark(job["id"], words)
+    [remark] = [saved for saved in storage.load_remarks(job["id"]) if saved["words"] == words]
+    phone.put(f"/api/jobs/{job['id']}/answers", json={"remark_hours": {remark["id"]: hours}})
+
+
+def test_his_own_questions_never_push_out_the_drag(phone):
+    learn_question(phone, "a wasp nest", 1)
+    learn_question(phone, "a parked boat", 2)
+    job = phone.post("/api/jobs", data={"text": OAK}).json()
+    assert "drag" in job["chosen_questions"] and len(job["remarks"]) == 1
+
+
+def test_the_same_words_on_two_open_jobs_become_one_question(phone):
+    drafts = [phone.post("/api/jobs", data={"text": MAPLE}).json() for _ in range(2)]
+    for draft in drafts:
+        set_hours(phone, draft, 1.5)
+    assert len(phone.post("/api/jobs", data={"text": OAK}).json()["remarks"]) == 1
+    assert len(storage.load_own_questions(drafts[0]["id"])) == 1
+
+
+def test_a_trim_and_back_never_asks_more_than_five_checks(phone):
+    learn_question(phone, "a wasp nest", 1)
+    learn_question(phone, "a parked boat", 2)
+    job = phone.post("/api/jobs", data={"text": OAK}).json()
+    job = tap(phone, job, {"size": "60 to 80 ft", "wires": "None", "crane": "No", "drag": "Short and flat"})
+    job = set_hours(phone, job, 0)
+    tap(phone, job, {"job": "Trim"})
+    job = tap(phone, job, {"job": "Removal"})
+    checks = [name for name in job["chosen_questions"] if name in CHECKS]
+    assert len(checks) + len(job["remarks"]) == 5
+    assert job["question"]["id"] == "crane"  # a trim has no crane, so that answer is gone
+
+
+def test_similar_words_only_open_the_question(phone):
+    learn_question(phone, "a fence", 3)
+    job = phone.post("/api/jobs", data={"text": PINE}).json()
+    storage.remove_unanswered_own_questions(job["id"])
+    remarks.save_heard(job["id"], {}, ["nails from a fence in the trunk"])
+    [fence] = storage.load_remarks(job["id"])
+    assert (fence["words"], fence["hours"], fence["last_hours"]) == ("a fence", None, 3)
 
 
 def test_an_item_that_adds_nothing_is_not_asked_again(phone):

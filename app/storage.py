@@ -176,12 +176,16 @@ def load_words(job_id: int) -> list[str]:
 
 # Adds something that is not in the decision table to a job: a new remark, or one of his own questions.
 def add_remark(
-    job_id: int, words: str, own_question_id: int | None = None, hours: float | None = None
+    job_id: int,
+    words: str,
+    own_question_id: int | None = None,
+    hours: float | None = None,
+    is_asked: bool = False,
 ) -> None:
     with open_database() as database:
         database.execute(
-            "INSERT INTO remarks (job_id, words, own_question_id, hours) VALUES (?, ?, ?, ?)",
-            (job_id, words, own_question_id, hours),
+            "INSERT INTO remarks (job_id, words, own_question_id, hours, is_asked) VALUES (?, ?, ?, ?, ?)",
+            (job_id, words, own_question_id, hours, is_asked),
         )
 
 
@@ -215,10 +219,7 @@ def remove_remark(job_id: int, remark_id: int) -> None:
 
 def remove_unanswered_own_questions(job_id: int) -> None:
     with open_database() as database:
-        database.execute(
-            "DELETE FROM remarks WHERE job_id = ? AND hours IS NULL AND own_question_id IS NOT NULL",
-            (job_id,),
-        )
+        database.execute("DELETE FROM remarks WHERE job_id = ? AND is_asked AND hours IS NULL", (job_id,))
 
 
 # Loads the own questions of the owner of this job, newest first.
@@ -230,6 +231,12 @@ def load_own_questions(job_id: int) -> list[dict[str, Any]]:
             (job_id,),
         )
         return [dict(row) for row in rows]
+
+
+# Connects a remark to one of his own questions.
+def link_remark(remark_id: int, question_id: int) -> None:
+    with open_database() as database:
+        database.execute("UPDATE remarks SET own_question_id = ? WHERE id = ?", (question_id, remark_id))
 
 
 # Turns a remark into a question that his next jobs will ask.

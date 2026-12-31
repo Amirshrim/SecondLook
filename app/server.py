@@ -58,7 +58,9 @@ class Business(BaseModel):
 class TappedAnswers(BaseModel):
     answers: dict[str, str] = {}
     utility_called: bool | None = None
-    remark_hours: dict[int, Annotated[float, Field(ge=0, le=100)]] = {}  # remark id -> hours it adds
+    remark_hours: dict[
+        int, Annotated[float, Field(ge=0, le=100, multiple_of=0.5)]
+    ] = {}  # remark id -> hours it adds
 
 
 class AgreedPrice(BaseModel):
@@ -125,7 +127,7 @@ def save_answers(job: dict[str, Any], new_answers: dict[str, str], new_words: di
     answers = keep_valid({**job["answers"], **new_answers})
     chosen = job["chosen_questions"]
     if "job" in answers and answers["job"] != job["answers"].get("job"):
-        chosen = remarks.choose_all_questions(job["id"], answers)
+        chosen = remarks.choose_all_questions(job, answers)
     old_words = {name: words for name, words in job["heard_words"].items() if name not in new_answers}
     job.update(answers=answers, chosen_questions=chosen, heard_words={**old_words, **new_words}, price=None)
     columns = ("answers", "chosen_questions", "heard_words", "price")
@@ -205,7 +207,7 @@ def describe_job(job: dict[str, Any], owner_id: str, problem: str | None = None)
         "remarks": mentioned,
         "warnings": warnings(answers, job["utility_called"]),
         "wires_cleared": wires_cleared,
-        "options": (price_options(answers, rates_of(owner_id), past_jobs, remark_hours) if can_price else []),
+        "options": price_options(answers, rates_of(owner_id), past_jobs, remark_hours) if can_price else [],
     }
 
 

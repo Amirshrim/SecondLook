@@ -48,7 +48,8 @@ CREATE TABLE IF NOT EXISTS remarks (
     job_id          INTEGER NOT NULL REFERENCES jobs (id),
     words           TEXT NOT NULL,     -- his own words
     hours           REAL,              -- empty until he answers; 0 means it adds nothing
-    own_question_id INTEGER REFERENCES own_questions (id)
+    own_question_id INTEGER REFERENCES own_questions (id),
+    is_asked        INTEGER NOT NULL DEFAULT 0  -- 1 if the app asked about it before he mentioned it
 );
 
 -- What the app learned to ask him. Each one began as a remark that added hours.

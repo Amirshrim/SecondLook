@@ -21,7 +21,7 @@ def test_trim_gets_a_short_list():
 def test_his_own_questions_share_the_five_places():
     own = [{"id": number, "words": "a wasp nest", "hours": 1} for number in range(6)]
     from_table, own_to_ask = choose_questions({"job": "Removal"}, own)
-    assert from_table[:3] == ["size", "wires", "under"] and len(own_to_ask) == 2
+    assert from_table[:4] == ["size", "wires", "under", "crane"] and len(own_to_ask) == 1
     from_table, own_to_ask = choose_questions({"job": "Trim"}, own)  # a trim leaves more places
     assert from_table == ["size", "wires", "haul"] and len(own_to_ask) == 3
 

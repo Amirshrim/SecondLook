@@ -13,18 +13,17 @@ voice or text ─> understand.py ─> questions.py ─> price.py ─────
                                       └─ decision_table.json ─┘   └─ past jobs with real hours feed price.py
 
 businesses (name, logo, tax) ── owners (cookie id, rates) ──< jobs (answers, price, real hours) ──< recordings (his words)
-                                                                 ├──< remarks (his own additions) >── own_questions
+                                                                 ├──< remarks (his additions) >── own_questions
                                                                  └── quotes (number, PDF)
 ```
 
-First he enters his business and rates. Then there are two windows: the quote he works on, and all his projects. Once the wires are cleared, the price follows every answer, and he agrees or sets his own. If he mentions something the table lacks, such as a wasp nest, he says how many hours it adds, and the next job asks about it. Each finished job of the same type and height moves the next price a third of the way to his real hours and rate, up to three jobs.
+First he enters his business and rates. One window has the quote, the other all his projects. Once the wires are cleared, the price follows every answer, and he agrees or sets his own. If he mentions something new, such as a wasp nest, he gives its hours and the next job asks about it. Each similar finished job, up to three, moves the next price a third closer to his real hours and rate.
 
 | File | Language | What it does |
 |---|---|---|
 | `app/server.py` | Python | Every address the phone calls, and the order of the steps |
 | `app/understand.py` | Python | The AI part: voice to text, text to listed answers |
-| `app/questions.py`, `app/price.py` | Python | Picks what to ask and the warnings; hours, price, equipment, and learning from past jobs |
-| `app/remarks.py` | Python | Turns what he mentions into questions for his next jobs |
+| `app/questions.py`, `app/remarks.py`, `app/price.py` | Python | What to ask, and the warnings; his own questions; hours, price, equipment, and learning |
 | `app/quote.py`, `app/pdf.py` | Python | What the customer's quote says; draws it as a PDF with the font in `app/fonts/` |
 | `app/storage.py`, `app/schema.sql` | Python, SQL | Saves and loads; the seven tables |
 | `app/decision_table.json` | JSON | Questions, answers, hours, warnings, equipment, starting rates. To change one, edit only this file |
@@ -39,7 +38,7 @@ First he enters his business and rates. Then there are two windows: the quote he
 - Code drops an answer that is not on the list, or whose quoted words he didn't say. Then we ask him.
 - He sees the words behind each answer. What he taps wins over what the AI heard.
 - A failed call is tried twice more. His words stay saved, so he can try again or finish by tapping.
-- The saved responses were written by hand. The real model has read one typed job, and nothing would tell us if it got worse.
+- The saved responses were written by hand. The real model has read only a few jobs, and nothing would tell us if it got worse.
 
 **Cost of one quote: about 1 cent (estimate).** One minute of speech at $0.0045 (`gpt-transcribe`), plus two readings by `gpt-6.1-terra` (800 tokens in, 600 out, at $1 and $5 per million). 1,000 customers with 40 quotes a month each (assumption) cost about $500 a month and pay $30,000. That needs sign-in, a limit on AI calls per phone, and Postgres instead of SQLite.
 
@@ -51,7 +50,7 @@ First he enters his business and rates. Then there are two windows: the quote he
 | [Branch, warm cache](https://github.com/Amirshrim/SecondLook/actions/runs/52952264321/attempts/1) | 15 | 37 | 16 | 60 |
 | [The merge to main](https://github.com/Amirshrim/SecondLook/actions/runs/52954598574), cold | 16 | 22 | 16 | 44 |
 
-The image build (9 to 27) and the type check (5 to 9) take the most. uv and running jobs side by side make it fast; the package cache saves almost nothing.
+The image build (9 to 27) and type check (5 to 9) take the most. uv and side-by-side jobs make it fast, not the package cache.
 
 | From merge to a running, checked version: 44 s | Time | |
 |---|---|---|
@@ -73,11 +72,10 @@ Claude Code did the work as separate agents: product, screens, review, pipeline,
 
 | What the AI got wrong | How it was caught | Fix |
 |---|---|---|
-| Something he said that is not in the decision table, such as a wasp nest, was dropped without a word | Amir, asking what happens with something new | `765e104` |
-| The product didn't learn new things from one job to the next | Amir, asking about learning on the go | `6fede90` |
-| Opening two quotes quickly could send one customer the other one's PDF | Reviewing agent, slowing the first PDF down | `2eae92f` |
-| Made-up jobs replaced the owner's rate: he set $350 an hour and got $240 | Reviewing agent, pricing a pine as a new owner | `b21f06e` |
-| A trim was charged $260 for a stump, and the customer wasn't told | Building agent, comparing the price with the message | `b42fe93` |
+| Something he said that is not in the table was ignored | Amir, asking about new things | `765e104` |
+| It didn't learn new things from job to job | Amir, asking about learning | `6fede90` |
+| A customer could get another customer's PDF | Reviewing agent, slowing one PDF down | `2eae92f` |
+| Made-up jobs replaced his rate: he set $350, got $240 | Reviewing agent, as a new owner | `b21f06e` |
 
 ## Time and what's next
 
