@@ -74,8 +74,8 @@ Claude Code did the work as separate agents: product, screens, review, pipeline,
 |---|---|---|
 | Something he said that is not in the table was ignored | Amir, asking about new things | `765e104` |
 | It didn't learn new things from job to job | Amir, asking about learning | `6fede90` |
+| A recording of only wind made an empty job, with no message | Amir asked, an agent's test confirmed it | `3837e0d` |
 | A customer could get another customer's PDF | Reviewing agent, slowing one PDF down | `2eae92f` |
-| Made-up jobs replaced his rate: he set $350, got $240 | Reviewing agent, as a new owner | `b21f06e` |
 
 ## Time and what's next
 
