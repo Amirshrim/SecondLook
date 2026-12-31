@@ -43,12 +43,13 @@ function showScreen(...ids) {
   window.scrollTo(0, 0);
 }
 
-// Shows a message at the top, or hides it when there is nothing to say.
+// Shows a message at the top and scrolls to it, or hides it when there is nothing to say.
 function notify(text = "", tryAgain = null) {
   find("notice").textContent = text;
   find("notice").hidden = !text;
   find("try-again").hidden = !tryAgain;
   find("try-again").onclick = tryAgain;
+  if (text) window.scrollTo(0, 0);
 }
 
 // Turns the buttons off while we wait, so nothing is sent twice.
@@ -73,27 +74,35 @@ async function send(method, address, body, tryAgain) {
   const isForm = body instanceof FormData;
   setWaiting(true);
   notify();
+  const slowMessage = setTimeout(() => notify("Working on it. This can take a moment."), 1000);
   try {
     const response = await fetch(address, {
       method,
       headers: body && !isForm ? { "Content-Type": "application/json" } : {},
       body: isForm || !body ? body : JSON.stringify(body),
     });
+    if (response.status >= 500) {
+      notify("The server had a problem. What you sent may be saved, so check the Log first.");
+      return null;
+    }
     const answer = await response.json();
+    notify();
     if (response.ok) return answer;
     notify(typeof answer.detail === "string" ? answer.detail : "Check the numbers and try again.");
   } catch {
     notify("No connection. Stay on this page and try again.", tryAgain);
   } finally {
+    clearTimeout(slowMessage);
     setWaiting(false);
   }
   return null;
 }
 
-// Sends something about the current job and shows the result.
+// Sends something about the current job and shows the result. Returns true if it worked.
 async function sendJob(method, address, body) {
   const answer = await send(method, address, body, () => sendJob(method, address, body));
   if (answer) showJob(answer);
+  return answer !== null;
 }
 
 // Sends his words: a new job from the first screen, or answers to the job on the screen.
@@ -110,7 +119,7 @@ function sendWords(words) {
 }
 
 function sendAnswers(answers) {
-  sendJob("PUT", `/api/jobs/${job.id}/answers`, { answers });
+  return sendJob("PUT", `/api/jobs/${job.id}/answers`, { answers });
 }
 
 // --- Recording ---
@@ -147,8 +156,9 @@ async function startRecording() {
 }
 
 // Shows the example buttons, when the server has no AI key. They fill in the text, and he sends it.
-function showExamples(kind) {
-  const examples = settings.examples.filter((example) => example.kind === kind);
+// "answersFor" is the tree whose questions are on the screen, or null for the first screen.
+function showExamples(answersFor) {
+  const examples = settings.examples.filter((example) => example.answers_for === answersFor);
   find("examples").replaceChildren(
     ...examples.map((example) =>
       makeButton("Example: " + example.title, () => {
@@ -169,7 +179,7 @@ function showRates() {
 function showRecord() {
   job = null;
   find("typed-text").value = "";
-  showExamples("job");
+  showExamples(null);
   showScreen("record", "speak");
 }
 
@@ -198,7 +208,7 @@ function showQuestion() {
   find("question-answers").replaceChildren(
     ...answers.map((answer) => makeButton(answer, () => sendAnswers({ [id]: answer }))),
   );
-  showExamples("answers");
+  showExamples(job.tree);
   showHeard(settings.factors.filter((factor) => factor.id in job.answers));
   showScreen("question", "speak", "heard");
 }
@@ -211,8 +221,12 @@ function showHeard(factors) {
       const menu = make("select", "");
       if (!(factor.id in job.answers)) menu.append(new Option("Not checked", ""));
       menu.append(...factor.answers.map((answer) => new Option(answer, answer)));
-      menu.value = job.answers[factor.id] ?? "";
-      menu.onchange = () => sendAnswers({ [factor.id]: menu.value });
+      const savedAnswer = job.answers[factor.id] ?? "";
+      menu.value = savedAnswer;
+      menu.onchange = async () => {
+        const worked = await sendAnswers({ [factor.id]: menu.value });
+        if (!worked) menu.value = savedAnswer; // the menu always shows what the server has
+      };
       label.append(menu);
       if (job.heard_words[factor.id]) label.append(make("span", `You said: "${job.heard_words[factor.id]}"`, "small"));
       return label;
@@ -246,8 +260,8 @@ function makeOption(option, index) {
     ...option.hour_lines.map((line) => makeLine(line.what, `${line.hours} h`)),
     makeLine(`${option.hours} h x ${dollars(option.crew_rate)}${rateSource}`, dollars(option.price - option.extras_cost)),
     ...option.extras.map((extra) => makeLine(extra.what, dollars(extra.dollars))),
-    make("span", "Bring: " + option.bring.join(", "), "small"),
   );
+  if (option.bring.length > 0) card.append(make("span", "Bring: " + option.bring.join(", "), "small"));
   return card;
 }
 
@@ -288,7 +302,9 @@ async function showLog() {
       const card = makeButton("", () => sendJob("GET", `/api/jobs/${saved.id}`));
       const name = [saved.tree || "tree", saved.customer].filter(Boolean).join(", ");
       card.append(makeLine(name, saved.price ? dollars(saved.price) : "Draft"));
-      card.append(make("span", describeStatus(saved), "small"));
+      const date = new Date(saved.created_at.replace(" ", "T") + "Z"); // the server saves the time in UTC
+      const day = date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      card.append(make("span", `${day}. ${describeStatus(saved)}`, "small"));
       return card;
     }),
   );

@@ -31,7 +31,13 @@ def test_only_listed_answers_are_kept():
 
 
 def test_long_sloped_drag_warns():
-    assert warnings({"drag": "Long and sloped", "wires": "None"}) == ["This can turn one day into two."]
+    answers = {"drag": "Long and sloped", "wires": "None"}
+    assert warnings(answers, utility_called=False) == ["This can turn one day into two."]
+
+
+def test_the_wire_warning_ends_when_the_utility_was_called():
+    assert "call the utility" in warnings({"wires": "Near or touching"}, utility_called=False)[0]
+    assert warnings({"wires": "Near or touching"}, utility_called=True) == []
 
 
 def test_the_table_only_uses_listed_answers():
