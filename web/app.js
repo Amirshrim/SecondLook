@@ -195,7 +195,7 @@ async function sendSpokenAnswers(form) {
 
 // Sends one tapped answer, shows the row it changed, and goes on to the next question.
 async function sendAnswer(id, answer) {
-  const wasOpen = !(id in job.answers);
+  const wasOpen = !(id in job.answers) || wiresStopUs(); // clearing the wires goes on to the next question too
   if (id === "crane") withCrane = undefined; // a new answer about the crane, so the server's first price counts
   if (!(await sendJob("PUT", `/api/jobs/${job.id}/answers`, { answers: { [id]: answer } }))) return;
   const row = find("row-" + id);
@@ -328,8 +328,15 @@ function showLivePrice(option, openQuestions) {
   const place = find("live-price");
   place.className = option ? "" : "no-price";
   if (!option) {
-    place.textContent = wiresStopUs() ? "Call the utility first" : "No price yet";
-    find("price-status").textContent = wiresStopUs() ? "No price near live wires." : "It shows once we know the job and the wires.";
+    let [title, reason] = ["No price yet", "It shows once we know the job and the wires."];
+    if (wiresStopUs()) {
+      [title, reason] =
+        job.answers.wires === "Not sure"
+          ? ["Check for wires first", "Then tap the wires row and answer."]
+          : ["Call the utility first", "No price near live wires."];
+    }
+    place.textContent = title;
+    find("price-status").textContent = reason;
     priceOnScreen = 0;
     return;
   }
@@ -437,7 +444,10 @@ function makeRow(factor, option) {
 function showNextStep(option, openQuestions) {
   const button = find("next-step");
   button.classList.toggle("ready", Boolean(option) && !job.question);
-  if (wiresStopUs()) {
+  if (job.answers.wires === "Not sure" && wiresStopUs()) {
+    button.textContent = "I checked for wires";
+    button.onclick = () => openQuestion(settings.factors.find((factor) => factor.id === "wires"));
+  } else if (wiresStopUs()) {
     button.textContent = "I called the utility";
     button.onclick = async () => {
       if (await sendJob("PUT", `/api/jobs/${job.id}/answers`, { utility_called: true })) askNextSoon();
