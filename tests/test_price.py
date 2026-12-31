@@ -45,6 +45,14 @@ def test_no_loader_where_only_people_fit():
     assert any("loader" in item for item in estimate(truck_fits, RATES, [], with_crane=False)["bring"])
 
 
+def test_rotten_tree_gets_a_lift_only_where_it_fits():
+    rotten = {**EASY, "trunk": "Rot, hollow or dead"}
+    lift = "Lift, so nobody climbs weak wood"
+    assert estimate(rotten, RATES, [], with_crane=False)["bring"] == ["Mats for the lawn", lift]
+    people_only = estimate({**rotten, "access": "People only"}, RATES, [], with_crane=False)
+    assert people_only["bring"] == ["One more ground worker"]
+
+
 def test_the_lines_add_up_to_the_price():
     result = estimate(OAK, RATES, past_jobs(3), with_crane=True)
     assert round(sum(line["hours"] for line in result["hour_lines"]), 1) == result["hours"]

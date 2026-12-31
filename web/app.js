@@ -246,8 +246,8 @@ function makeOption(option, index) {
     ...option.hour_lines.map((line) => makeLine(line.what, `${line.hours} h`)),
     makeLine(`${option.hours} h x ${dollars(option.crew_rate)}${rateSource}`, dollars(option.price - option.extras_cost)),
     ...option.extras.map((extra) => makeLine(extra.what, dollars(extra.dollars))),
-    make("span", "Bring: " + option.bring.join(", "), "small"),
   );
+  if (option.bring.length > 0) card.append(make("span", "Bring: " + option.bring.join(", "), "small"));
   return card;
 }
 

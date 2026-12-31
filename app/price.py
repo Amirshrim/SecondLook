@@ -52,11 +52,14 @@ def learn(answers: dict[str, str], crew_rate: int, past_jobs: list[dict[str, Any
     return sum(hours_ratios) / len(similar), round(sum(hourly_rates) / len(similar))
 
 
-# Lists the equipment. The crane and the loader depend on more than one answer, so they are handled here.
+# Lists the equipment, without anything that another answer rules out.
 def what_to_bring(answers: dict[str, str], with_crane: bool) -> list[str]:
     useful = dict(answers)
-    if answers.get("access") == "People only":  # the drag suggests a loader, but no loader can get in
+    if answers.get("trunk") == "Rot, hollow or dead":  # nobody climbs weak wood, so no ladder or climbing gear
+        useful.pop("size", None)
+    if answers.get("access") == "People only":  # the loader for the drag and the lift for the trunk don't fit
         useful.pop("drag", None)
+        useful.pop("trunk", None)
     items = [FACTORS[name].get("bring", {}).get(answer) for name, answer in useful.items()]
     return [item for item in items if item] + (["Crane"] if with_crane else [])
 
