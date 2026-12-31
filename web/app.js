@@ -131,7 +131,7 @@ async function send(method, address, body, tryAgain) {
       body: isForm || !body ? body : JSON.stringify(body),
     });
     if (response.status >= 500) {
-      notify("The server had a problem. What you sent may be saved, so check Jobs first.");
+      notify("The server had a problem. Check Jobs, because it may be saved. If not, try again.", { tryAgain });
       return null;
     }
     const answer = await response.json();
@@ -172,6 +172,7 @@ async function sendNewJob(form) {
   showScreen("thinking");
   const [newJob] = await Promise.all([send("POST", "/api/jobs", form, () => sendNewJob(form)), wait(SHORTEST_THINKING)]);
   if (!newJob) return showScreen("home");
+  find("type-form").reset(); // only now, so a failure never loses what he typed
   showJob(newJob);
   askNextSoon();
 }
@@ -179,8 +180,11 @@ async function sendNewJob(form) {
 // Sends what he said about the open questions, and tells him if the first of them is still open.
 async function sendSpokenAnswers(form) {
   const asked = job.question?.id;
-  if (asked) form.append("question", asked);
-  if (!(await sendJob("POST", `/api/jobs/${job.id}/words`, form))) return;
+  if (asked) form.set("question", asked);
+  const answer = await send("POST", `/api/jobs/${job.id}/words`, form, () => sendSpokenAnswers(form));
+  if (!answer) return;
+  find("type-form").reset();
+  showJob(answer);
   if (job.question && job.question.id === asked && !job.has_unread) {
     notify("I didn't catch an answer to the next question. Say it again or tap it.");
   } else {
@@ -679,7 +683,6 @@ find("type-form").onsubmit = (event) => {
   event.preventDefault();
   find("typing").close();
   sendWords(readForm(event.target).text);
-  event.target.reset();
 };
 
 find("business-form").oninput = (event) =>
