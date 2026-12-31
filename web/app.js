@@ -119,6 +119,7 @@ function addSteps(input) {
 // tryAgain runs if there is no connection and he taps "Try again".
 async function send(method, address, body, tryAgain) {
   const isForm = body instanceof FormData;
+  clearTimeout(nextQuestionTimer); // he moved on, so no question may pop up while we wait
   setWaiting(true);
   notify();
   const slowMessage = setTimeout(() => {
