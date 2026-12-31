@@ -51,6 +51,11 @@ def test_no_price_until_wires_are_cleared():
     assert price(known) == [] and price(known, utility_called=True) == [1000]
 
 
+def test_a_trim_never_charges_for_a_stump():
+    known = {"size": "Up to 30 ft", "wires": "None", "stump": "Yes"}
+    assert estimate("trim", known, RATE)["items"] == {}
+
+
 def past(n, actual, right_price):
     return [{"job": "removal", "size": "60 to 80 ft", "hours_estimated": 10, "hours_actual": actual,
              "items": 200, "right_price": right_price}] * n

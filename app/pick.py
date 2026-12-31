@@ -79,7 +79,8 @@ def estimate(job, known, rates, past=(), crane=False):
     hours = round(before * ratio, 1)
     if hours != before:
         lines.append(("your past jobs", round(hours - before, 1)))
-    items = {i: rates[i] for i in ("stump", "haul") if known.get(i) == "Yes"}
+    paid_extras = ("haul",) if job == "trim" else ("stump", "haul")  # a trim leaves no stump
+    items = {i: rates[i] for i in paid_extras if known.get(i) == "Yes"}
     if crane:
         items["crane"] = rates["crane"]
     bring = [FACTORS[i]["bring"][a] for i, a in known.items() if a in FACTORS[i].get("bring", {})]
