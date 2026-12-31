@@ -317,15 +317,23 @@ const quoteAddress = () => `/api/jobs/${job.id}/quote.pdf`;
 
 // Loads the PDF in advance, because a phone lets us open its share menu only right after a tap.
 async function loadQuoteFile() {
+  const quotedJob = job;
   quoteFile = null;
   const response = await fetch(quoteAddress()).catch(() => null);
-  if (response?.ok) quoteFile = new File([await response.blob()], "Quote.pdf", { type: "application/pdf" });
+  const pdf = response?.ok ? await response.blob() : null;
+  // He may have opened another job while this one loaded. A customer must never get someone else's quote.
+  if (pdf && job === quotedJob) quoteFile = new File([pdf], "Quote.pdf", { type: "application/pdf" });
 }
 
 // Opens the phone's share menu with the PDF and the message, so he picks texting, email or another app.
 function sendQuote() {
+  if (!quoteFile) {
+    notify("The PDF is still loading. Tap Send again in a moment.");
+    loadQuoteFile();
+    return;
+  }
   const quote = { files: [quoteFile], text: job.quote };
-  if (!quoteFile || !navigator.canShare?.(quote)) {
+  if (!navigator.canShare?.(quote)) {
     notify("This browser can't send files. Tap See the PDF, and send it from there.");
     return;
   }
