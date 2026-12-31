@@ -3,12 +3,32 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f2ae49" />
     <title>Second Look</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="style.css" />
     <script src="app.js" defer></script>
   </head>
   <body>
+    <!-- The cut trunk, drawn once here and shown on three screens. One outline in many sizes makes the bark and the rings. -->
+    <svg hidden>
+      <defs>
+        <path id="outline" vector-effect="non-scaling-stroke" d="M96 -21Q104 0 97 22Q91 44 76 60Q62 77 42 87Q22 96 0 96Q-22 96 -43 89Q-65 81 -78 63Q-91 44 -94 22Q-96 0 -93 -22Q-90 -43 -76 -61Q-63 -79 -43 -89Q-23 -99 0 -99Q23 -99 41 -87Q60 -75 74 -59Q89 -43 96 -21z" />
+        <symbol id="trunk" viewBox="-100 -100 200 200">
+          <use class="bark" href="#outline" />
+          <use class="wood" href="#outline" transform="scale(0.93)" />
+          <!-- Seven rings, because he is asked up to seven questions -->
+          <use class="ring" href="#outline" transform="scale(0.28)" />
+          <use class="ring" href="#outline" transform="scale(0.38)" />
+          <use class="ring" href="#outline" transform="scale(0.48)" />
+          <use class="ring" href="#outline" transform="scale(0.58)" />
+          <use class="ring" href="#outline" transform="scale(0.68)" />
+          <use class="ring" href="#outline" transform="scale(0.78)" />
+          <use class="ring" href="#outline" transform="scale(0.88)" />
+        </symbol>
+      </defs>
+    </svg>
+
     <header>
       <strong>Second Look</strong>
       <nav>
@@ -43,6 +63,7 @@
 
       <!-- Step 2: only what he left out -->
       <section id="question" hidden>
+        <svg class="trunk" aria-hidden="true"><use href="#trunk" /></svg>
         <p id="question-count"></p>
         <h1 id="question-text"></h1>
         <div id="question-answers"></div>
@@ -50,7 +71,10 @@
 
       <!-- Voice or typing, used in steps 1 and 2 -->
       <section id="speak" hidden>
-        <button id="record-button" class="main">Record</button>
+        <div class="on-trunk">
+          <svg class="trunk" aria-hidden="true"><use href="#trunk" /></svg>
+          <button id="record-button">Record</button>
+        </div>
         <details>
           <summary>Type instead</summary>
           <form id="type-form">
@@ -66,6 +90,10 @@
         <h1>Before you say a number</h1>
         <ul id="warnings"></ul>
         <button id="utility-called" class="main" hidden>I called the utility</button>
+        <div id="suggestion" class="on-trunk">
+          <svg class="trunk" aria-hidden="true"><use href="#trunk" /></svg>
+          <p><strong id="suggested-price"></strong><span id="suggested-hours"></span></p>
+        </div>
         <div id="options"></div>
         <form id="agree-form">
           <label>Your price ($)<input name="price" type="number" min="1" inputmode="numeric" required /></label>

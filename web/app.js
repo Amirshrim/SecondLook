@@ -43,6 +43,11 @@ function showScreen(...ids) {
   window.scrollTo(0, 0);
 }
 
+// Marks one ring of the trunk for every question that is done.
+function markRings(done) {
+  document.querySelectorAll(".ring").forEach((ring, position) => ring.classList.toggle("done", position < done));
+}
+
 // Shows a message at the top and scrolls to it, or hides it when there is nothing to say.
 function notify(text = "", tryAgain = null) {
   find("notice").textContent = text;
@@ -180,6 +185,7 @@ function showRecord() {
   job = null;
   find("typed-text").value = "";
   showExamples(null);
+  markRings(0);
   showScreen("record", "speak");
 }
 
@@ -209,6 +215,7 @@ function showQuestion() {
     ...answers.map((answer) => makeButton(answer, () => sendAnswers({ [id]: answer }))),
   );
   showExamples(job.tree);
+  markRings(number - 1);
   showHeard(settings.factors.filter((factor) => factor.id in job.answers));
   showScreen("question", "speak", "heard");
 }
@@ -239,6 +246,8 @@ function showPrice() {
   find("warnings").replaceChildren(...job.warnings.map((warning) => make("li", warning)));
   find("utility-called").hidden = hasPrice;
   find("agree-form").hidden = !hasPrice;
+  find("suggestion").hidden = !hasPrice;
+  markRings(document.querySelectorAll(".ring").length);
   find("options").replaceChildren(...job.options.map(makeOption));
   find("agree-form").elements.tree.value = job.tree;
   find("agree-form").elements.customer.value = job.customer;
@@ -248,15 +257,14 @@ function showPrice() {
   showScreen("price", "heard");
 }
 
-// Builds one price card: the price, the hours line by line, and what to bring.
+// Builds one price card: the hours line by line, what is added, and what to bring.
 function makeOption(option, index) {
   const card = makeButton("", () => chooseOption(index), "option");
-  if (job.options.length > 1) card.append(make("strong", option.with_crane ? "With a crane" : "Without a crane"));
+  if (job.options.length > 1) {
+    card.append(makeLine(option.with_crane ? "With a crane" : "Without a crane", dollars(option.price)));
+  }
   const rateSource = option.crew_rate === settings.rates.crew_hour ? "" : " (from your past jobs)";
-  const days = option.days === 1 ? "1 day" : `${option.days} days`;
   card.append(
-    make("span", dollars(option.price), "big-price"),
-    make("span", `${option.hours} hours, about ${days}`),
     ...option.hour_lines.map((line) => makeLine(line.what, `${line.hours} h`)),
     makeLine(`${option.hours} h x ${dollars(option.crew_rate)}${rateSource}`, dollars(option.price - option.extras_cost)),
     ...option.extras.map((extra) => makeLine(extra.what, dollars(extra.dollars))),
@@ -265,10 +273,13 @@ function makeOption(option, index) {
   return card;
 }
 
-// Marks the chosen card and puts its price in the form, where he can change it.
+// Marks the chosen card, shows its price on the trunk, and puts it in the form, where he can change it.
 function chooseOption(index) {
-  withCrane = job.options[index].with_crane;
-  find("agree-form").elements.price.value = job.options[index].price;
+  const { with_crane, price, hours, days } = job.options[index];
+  withCrane = with_crane;
+  find("suggested-price").textContent = dollars(price);
+  find("suggested-hours").textContent = `${hours} hours, about ${days === 1 ? "1 day" : `${days} days`}`;
+  find("agree-form").elements.price.value = price;
   [...find("options").children].forEach((card, position) => {
     card.setAttribute("aria-pressed", position === index);
   });
