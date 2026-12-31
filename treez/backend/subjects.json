@@ -1,0 +1,32 @@
+{
+  "tree": {
+    "thing": "tree",
+    "customer": "a homeowner filming a tree so a tree company can prepare a quote",
+    "danger": "wires, the space under loose branches, ladders, roofs and roads",
+    "items": [
+      {"id": "size", "name": "Tree size", "icon": "tree", "points": 15, "hint": "the whole tree from the ground to the top, rough height", "ask": {"he": "הראו לי את כל העץ, מהקרקע ועד הצמרת.", "en": "Show me the whole tree, from the ground to the top."}},
+      {"id": "wires", "name": "Wires", "icon": "wire", "points": 15, "hint": "overhead wires near the tree, filmed from where they stand", "ask": {"he": "מהמקום שבו אתם עומדים, הראו לי אם יש חוטי חשמל ליד העץ.", "en": "From where you stand, show me any wires near the tree."}},
+      {"id": "around", "name": "Around it", "icon": "house", "points": 15, "hint": "what is under or around it: house, fence, pool", "ask": {"he": "הראו לי מה יש מתחת לעץ ומסביב.", "en": "Show me what's under the tree and around it."}},
+      {"id": "trunk", "name": "Trunk", "icon": "trunk", "points": 20, "hint": "the trunk and its base: rot, holes, dead wood", "ask": {"he": "כוונו אל הגזע, והתקרבו בעזרת הזום.", "en": "Point at the trunk, and zoom in."}},
+      {"id": "gate", "name": "Gate", "icon": "gate", "points": 10, "hint": "the gate or way in, rough width", "ask": {"he": "הראו לי את השער, מצד לצד.", "en": "Show me the gate, side to side."}},
+      {"id": "path", "name": "Way out", "icon": "path", "points": 10, "hint": "the ground from the tree to the way out, slope", "ask": {"he": "הראו לי את הקרקע, מהעץ ועד היציאה.", "en": "Show me the ground from the tree to the way out."}},
+      {"id": "stump", "name": "Stump", "icon": "stump", "points": 10, "spoken": true, "hint": "does the customer want the stump removed?", "ask": {"he": "מה עם הגדם? להוציא אותו או להשאיר?", "en": "What about the stump? Remove it or leave it?"}},
+      {"id": "wood", "name": "Wood", "icon": "wood", "points": 5, "spoken": true, "hint": "should the wood be taken away?", "ask": {"he": "ומה עם העץ הכרות? לקחת או להשאיר?", "en": "And the cut wood? Take it away or leave it?"}}
+    ]
+  },
+  "plant": {
+    "thing": "plant",
+    "customer": "an office worker filming a potted plant so a plant company can plan its care and moving",
+    "danger": "cables, sockets and climbing on furniture",
+    "items": [
+      {"id": "size", "name": "Whole plant", "icon": "tree", "points": 15, "hint": "the whole plant from pot to top, rough height", "ask": {"he": "הראו לי את כל הצמח, מהעציץ ועד למעלה.", "en": "Show me the whole plant, from the pot to the top."}},
+      {"id": "wires", "name": "Cables", "icon": "wire", "points": 15, "hint": "cables, sockets or a lamp close to the plant", "ask": {"he": "יש כבלים או שקע ליד הצמח? הראו לי, בלי לגעת.", "en": "Are there cables or a socket near it? Show me, without touching."}},
+      {"id": "around", "name": "Around it", "icon": "house", "points": 15, "hint": "what stands beside or above it: desk, wall, shelf", "ask": {"he": "הראו לי מה יש מסביב לצמח.", "en": "Show me what's around the plant."}},
+      {"id": "stem", "name": "Stem and soil", "icon": "trunk", "points": 20, "hint": "the soil and the bottom of the stem up close: rot, mould, dry soil", "ask": {"he": "כוונו אל האדמה ואל תחתית הגבעול.", "en": "Point at the soil and the bottom of the stem."}},
+      {"id": "leaves", "name": "Leaves", "icon": "leaf", "points": 10, "hint": "leaves up close: dry, yellow or damaged", "ask": {"he": "הראו לי כמה עלים מקרוב.", "en": "Show me a few leaves up close."}},
+      {"id": "path", "name": "Way out", "icon": "path", "points": 10, "hint": "the floor and the way to carry it out", "ask": {"he": "הראו לי את הרצפה ואת הדרך אל הדלת.", "en": "Show me the floor and the way to the door."}},
+      {"id": "water", "name": "Watering", "icon": "drop", "points": 10, "spoken": true, "hint": "when was it last watered?", "ask": {"he": "מתי השקו אותו בפעם האחרונה?", "en": "When was it last watered?"}},
+      {"id": "move", "name": "Moving", "icon": "truck", "points": 5, "spoken": true, "hint": "should the plant move somewhere else?", "ask": {"he": "רוצים להזיז אותו למקום אחר?", "en": "Do you want to move it somewhere else?"}}
+    ]
+  }
+}

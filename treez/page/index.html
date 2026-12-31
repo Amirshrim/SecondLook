@@ -2,8 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Guided tree camera</title>
-<meta name="claude:search" content="Clickable phone app prototype for filming a tree or an office plant with guidance. People enter an invitation code, open a private space, swipe a short guide, then film while on-screen and spoken guidance ticks off each detail and a score fills up. A 3D backyard stands in for the camera, with an option to try a real camera. Bright iOS-style look with an orange accent.">
+<title>treez</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800&display=swap">
 <style>
@@ -24,7 +23,6 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #phone{position:relative;width:100%;height:100dvh;overflow:hidden;background:linear-gradient(#8fd0f2,#dff2f7 55%,#8cc152 56%);flex:none;isolation:isolate}
 #yard,#video{position:absolute;inset:0;width:100%;height:100%;display:block}
 #video{object-fit:cover;background:#0b1511}
-#yard{touch-action:none;cursor:grab}
 @media(min-width:560px){#phone{width:min(390px,calc((100dvh - 32px)*.4621));min-width:330px;height:min(844px,calc(100dvh - 32px));border-radius:46px;box-shadow:0 0 0 9px #0b1511,0 30px 70px rgba(0,0,0,.45)}}
 
 /* Sheets */
@@ -32,7 +30,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .sheet.on{transform:none;visibility:visible;transition:transform .6s var(--ease)}
 .soft{color:var(--soft)}
 .go{width:100%;min-height:58px;border-radius:20px;background:var(--hot);font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center;gap:10px;transition:transform .25s var(--spring)}
-.go:active,.opt:active,.round:active{transform:scale(.96)}
+.go:active,.round:active{transform:scale(.96)}
 .go:disabled{background:var(--line);color:#6a7a71;cursor:default}
 .quiet{width:100%;min-height:48px;font-weight:700;color:var(--ink);border-radius:16px}
 .stack{display:grid;gap:14px}
@@ -88,18 +86,6 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #ring.pop{animation:pop .5s var(--spring)}
 @keyframes pop{40%{transform:scale(1.22)}}
 
-#aim{position:absolute;left:50%;top:43%;width:92px;height:92px;margin:-46px;transition:opacity .3s}
-#aim svg{width:100%;height:100%;fill:none;stroke-linecap:round;filter:drop-shadow(0 1px 4px rgba(0,0,0,.45))}
-#aim .fill{stroke:var(--hot);stroke-width:7;transform:rotate(-90deg);transform-origin:50% 50%}
-#dot{position:absolute;left:0;top:0;width:30px;height:30px;margin:-15px;border-radius:50%;background:var(--hot);border:4px solid #fff;box-shadow:0 2px 12px rgba(0,0,0,.4)}
-#dot::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:3px solid #fff;animation:ping 1.5s infinite}
-@keyframes ping{from{transform:scale(.6);opacity:.9}to{transform:scale(1.35);opacity:0}}
-#arrow{position:absolute;left:0;top:0;width:60px;height:60px;margin:-30px;border-radius:50%;background:var(--hot);color:var(--ink);display:grid;place-items:center;box-shadow:0 6px 22px rgba(0,0,0,.35)}
-#arrow svg{width:30px;height:30px;stroke-width:3}
-.tag{position:absolute;left:0;top:0;background:#fff;color:var(--ink);border-radius:14px;padding:7px 11px 7px 8px;font-weight:700;font-size:14px;line-height:1.2;white-space:nowrap;display:flex;align-items:center;gap:6px;box-shadow:0 6px 20px rgba(0,0,0,.28);will-change:transform}
-.tag .i{width:18px;height:18px;color:var(--leaf);stroke-width:3}
-.tag.half .i{color:#b85200}
-
 .dock{position:absolute;inset:auto 12px calc(14px + env(safe-area-inset-bottom,0px));background:var(--glass);backdrop-filter:blur(26px) saturate(1.6);-webkit-backdrop-filter:blur(26px) saturate(1.6);border-radius:30px;padding:16px;display:grid;gap:14px}
 #chips{display:flex;gap:7px}
 #chips span{flex:1 1 0;height:42px;border-radius:14px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;gap:7px;font-weight:700;font-size:14px;transition:.45s var(--ease);overflow:hidden;white-space:nowrap}
@@ -117,16 +103,11 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .talk .wave i{animation:wave .7s infinite alternate ease-in-out}
 .wave i:nth-child(2){animation-delay:-.3s!important}.wave i:nth-child(3){animation-delay:-.55s!important}.wave i:nth-child(4){animation-delay:-.15s!important}
 @keyframes wave{to{transform:scaleY(1)}}
-.pick button{background:var(--mist)!important;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px!important}
 .acts{display:flex;gap:8px}
 .acts button{flex:1;min-height:44px;border-radius:14px;background:rgba(255,255,255,.14);font-weight:700;font-size:15px}
-#acts-done{background:var(--hot)!important;color:var(--ink)}
-#hint{position:absolute;left:50%;top:60%;transform:translateX(-50%);background:var(--glass);border-radius:99px;padding:10px 16px;font-weight:700;font-size:15px;white-space:nowrap;transition:opacity .4s}
+#finish{background:var(--hot)!important;color:var(--ink)}
 
-/* Questions and result */
-.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
-.opt{border:2px solid var(--line);border-radius:20px;padding:14px 6px;font-weight:700;font-size:15px;line-height:1.2;display:grid;gap:8px;justify-items:center;align-content:center;min-height:98px;transition:.25s var(--spring)}
-.opt[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:#fff}
+/* Result */
 .big{position:relative;width:104px;height:104px;display:grid;place-items:center;font-size:32px;font-weight:800;letter-spacing:-.03em;flex:none}
 .finds{display:grid}
 .finds .row{padding:10px 0;border-top:1px solid var(--line)}
@@ -138,25 +119,14 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .leaf{position:absolute;top:-30px;width:18px;height:18px;border-radius:2px 90% 2px 90%;opacity:0;animation:fall 2.8s ease-in forwards;pointer-events:none}
 @keyframes fall{8%{opacity:1}to{transform:translate(var(--dx),900px) rotate(620deg);opacity:1}}
 
-/* Beside the phone, on a computer only */
-aside{display:none;width:330px;color:#fff}
-@media(min-width:840px){aside{display:grid;gap:18px}}
-@media(max-height:640px){aside #why{display:none}}
-aside h2{font-size:28px}
-aside .soft{color:#b9cfc3}
-.feed{display:flex;gap:14px;align-items:center;background:#0f2a1f;border-radius:22px;padding:14px}
-.feed canvas{width:66px;height:88px;border-radius:12px;background:#0b1511;flex:none}
-.feed p{font-size:15px}
-#list{display:grid;margin:0;padding:0;list-style:none}
-#list li{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-top:1px solid #2c5544;font-size:15px}
-#list b{font-weight:700;text-align:right;color:#ffb48f}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.leaf{display:none}}
 </style>
 </head>
 <body>
 <main id="phone">
-  <canvas id="yard" aria-label="Practice backyard. Drag to look around, or use the arrow keys." tabindex="0"></canvas>
+  <canvas id="yard" aria-hidden="true"></canvas>
   <video id="video" playsinline muted hidden></video>
+  <audio id="voice" autoplay></audio>
 
   <div class="top" id="hometop"><span class="pill"><svg class="i"><use href="#lock"/></svg>Private to you and Dave</span></div>
 
@@ -164,16 +134,15 @@ aside .soft{color:#b9cfc3}
     <h1>Show us around</h1>
     <p class="soft">Type the code from your invitation.</p>
     <label class="code" id="codebox"><input id="invite" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Invitation code, 6 characters"><span class="boxes" id="boxes"></span></label>
-    <p class="soft" id="codemsg" role="status">Or try a sample:</p>
-    <div class="acts pick"><button type="button" data-code="OAK482"><svg class="i"><use href="#tree"/></svg>Tree</button><button type="button" data-code="PLANT1"><svg class="i"><use href="#leaf"/></svg>Office plant</button></div>
-    <button class="go" id="open" disabled>Open my space</button>
+    <p class="soft" id="codemsg" role="status"></p>
+    <button class="go" id="open" disabled>Log in</button>
   </form></section>
 
   <section class="sheet" id="home"><div class="stack">
     <div><h1>Hi Karen</h1><p class="soft" id="home-line" style="margin-top:6px">Dave's Tree Service wants to see the oak in your backyard.</p></div>
     <div class="trip">
       <div class="row"><span class="ico now"><svg class="i"><use href="#video-i"/></svg></span><div><b id="home-film">Film the tree</b><small>We guide you, step by step</small></div></div>
-      <div class="row"><span class="ico"><svg class="i"><use href="#q"/></svg></span><div><b>Answer two quick questions</b><small>The things a camera can't see</small></div></div>
+      <div class="row"><span class="ico"><svg class="i"><use href="#q"/></svg></span><div><b>Answer two quick questions</b><small>Just say the answer</small></div></div>
       <div class="row"><span class="ico"><svg class="i"><use href="#truck"/></svg></span><div><b id="home-end">Dave visits and sets the price</b><small id="home-end-small">He arrives already knowing the job</small></div></div>
     </div>
     <button class="go" id="toguide">Let's go</button>
@@ -181,24 +150,17 @@ aside .soft{color:#b9cfc3}
 
   <section class="sheet" id="guide"><div class="stack">
     <div id="cards" tabindex="0" aria-label="Guide">
-      <div class="card"><span class="ico"><svg class="i"><use href="#target"/></svg></span><h2 id="card-title">Follow the orange dot</h2><p class="soft" id="card-text">Point your phone at the dot and hold still while the ring fills.</p></div>
-      <div class="card"><span class="ico"><svg class="i"><use href="#sound"/></svg></span><h2>Listen as you go</h2><p class="soft">A voice tells you where to stand and what to show. It is an AI voice. Everything is written on screen too.</p></div>
+      <div class="card"><span class="ico"><svg class="i"><use href="#target"/></svg></span><h2>Hold your phone up</h2><p class="soft">The guide sees what your camera sees. Show one thing at a time, and hold still for a moment.</p></div>
+      <div class="card"><span class="ico"><svg class="i"><use href="#sound"/></svg></span><h2>Listen as you go</h2><p class="soft">An AI voice guides you live. You can talk back and ask. Everything is written on screen too.</p></div>
       <div class="card"><span class="ico"><svg class="i"><use href="#shield"/></svg></span><h2>Stay clear, we'll zoom</h2><p class="soft" id="safe-line">Never go near wires or under loose branches. Stop before you film, and lower the phone when you walk.</p></div>
     </div>
     <div class="dots" id="dots"><i class="on"></i><i></i><i></i></div>
     <button class="go" id="next">Next</button>
-    <button class="quiet" id="testsound" hidden>Hear the voice</button>
-    <button class="quiet" id="lang" hidden></button>
-    <button class="quiet" id="uselive" hidden>Try it with my real camera</button>
+    <button class="quiet" id="lang"></button>
   </div></section>
 
   <section id="cam" aria-label="Camera">
     <div class="shade"></div>
-    <div id="tags"></div>
-    <div id="dot" hidden></div>
-    <div id="arrow" hidden><svg class="i"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
-    <div id="aim"><svg viewBox="0 0 92 92"><circle cx="46" cy="46" r="38" stroke="rgba(255,255,255,.85)" stroke-width="3"/><circle class="fill" id="fill" cx="46" cy="46" r="38"/></svg></div>
-    <span id="hint">Practice yard. Drag to look around</span>
     <div class="bar">
       <button class="round" id="quit" aria-label="Close camera"><svg class="i"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <span class="rec"><i></i><span id="clock">0:00</span></span>
@@ -207,15 +169,9 @@ aside .soft{color:#b9cfc3}
     <div class="dock">
       <div id="chips"></div>
       <div class="say" id="say"><div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p id="line" aria-live="polite"></p></div>
-      <div class="acts"><button id="skip">Can't show this</button><button id="mute" aria-pressed="false">Voice on</button><button id="camlang" aria-label="Change language"></button><button id="acts-done" hidden>Finish</button></div>
+      <div class="acts"><button id="mute" aria-pressed="false">Mute me</button><button id="finish">Finish</button></div>
     </div>
   </section>
-
-  <section class="sheet" id="ask"><div class="stack">
-    <h2>Two things a camera can't see</h2>
-    <div class="stack" id="questions"></div>
-    <button class="go" id="toresult" disabled>See my result</button>
-  </div></section>
 
   <section class="sheet" id="result"><div class="stack">
     <div class="row"><div class="big"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" stroke="#e3e9e4"/><circle id="arc2" cx="32" cy="32" r="28" stroke="#ff6a2b"/></svg><span id="score2">0</span></div><div><h2 id="headline"></h2><p class="soft" id="sub" style="margin-top:6px"></p></div></div>
@@ -224,13 +180,6 @@ aside .soft{color:#b9cfc3}
     <button class="quiet" id="again">Start over</button>
   </div></section>
 </main>
-
-<aside>
-  <div><h2>What the AI is doing</h2><p class="soft" id="mode" style="margin-top:8px">Simulated here. The yard is a drawing and the answers are samples.</p></div>
-  <div class="feed"><canvas id="mini" width="132" height="176"></canvas><p id="feedtext">In the real app, one picture a second goes to the model, with the list of what is still missing.</p></div>
-  <ul id="list"></ul>
-  <p class="soft" id="why">The model fills the list. Plain code adds up the score, so the same answers always give the same number.</p>
-</aside>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="tree" viewBox="0 0 24 24"><path d="M12 22v-9M12 16l3-2.5M7 14a4.5 4.5 0 0 1-1-8.500A6 6 0 0 1 17.500 5.500 4.500 4.500 0 0 1 17 14z"/></symbol>
@@ -255,8 +204,7 @@ aside .soft{color:#b9cfc3}
 </defs></svg>
 <script src="three.min.js"></script>
 <script src="yard.js"></script>
-<script src="lines.js"></script>
-<script src="subjects.js"></script>
+<script src="call.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
