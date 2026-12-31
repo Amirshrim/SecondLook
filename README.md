@@ -41,20 +41,17 @@ Once the wires are cleared, the price follows every answer. If he mentions somet
 
 ## From merge to live
 
-| Three real runs, in seconds | Checks | Image | Deploy, dry run | Whole run |
-|---|---|---|---|---|
-| [Branch, cold cache](https://github.com/Amirshrim/SecondLook/actions/runs/52952018815/attempts/1) | 21 | 21 | 16 | 46 |
-| [Branch, warm cache](https://github.com/Amirshrim/SecondLook/actions/runs/52952264321/attempts/1) | 15 | 37 | 16 | 60 |
-| [The merge to main](https://github.com/Amirshrim/SecondLook/actions/runs/52954598574), cold | 16 | 22 | 16 | 44 |
+Every push runs five stages, 1 and 2 side by side. Nothing is live yet: stages 3 to 5 run on a **mock server**, a temporary machine of GitHub's.
 
-The image build (9 to 27) and type check (5 to 9) take the most. uv and side-by-side jobs save time, the package cache doesn't.
+| Seconds | 1. CI | 2. Build and push | 3. Deploy | 4. Health check | 5. Rollback | Whole run |
+|---|---|---|---|---|---|---|
+| Measured: [cold cache](https://github.com/Amirshrim/SecondLook/actions/runs/52976970264/attempts/1) | 31 | 25 | 9 | under 1 | 6 | 73 |
+| Measured: [same code, warm cache](https://github.com/Amirshrim/SecondLook/actions/runs/52976970264/attempts/2) | 21 | 18 | 8 | under 1 | 3 | 55 |
+| Measured: [a merge to main](https://github.com/Amirshrim/SecondLook/actions/runs/52954598574), before stage 5 existed | 16 | 22 | 11 | under 1 | | 44 |
+| Estimated: a real server | same | same | 10 | 5 | 10 | |
 
-| From merge to a running, checked version: 44 s | Time | |
-|---|---|---|
-| Lint, format, types and tests; the image is built and pushed at the same time | 16 s; 22 s | measured |
-| Deploy. No database migrations yet | 16 s | measured, dry run on GitHub's machine |
-| Health check | under 1 s; about 5 s on a real server | measured; estimated |
-| Rollback: re-run the deploy job of an older run | 15 s | measured, dry run on a branch |
+- **CI** is lint, format, types and tests. **Deploy** starts the new image, which creates missing database tables. There are no other migrations yet. **Rollback** starts the last good image again.
+- Caches cut the type check from 11 to 1, and building and pushing from 19 to 9. Caching the packages saves about 1. Tests (7) now take the most.
 
 ## Amir's decisions
 
