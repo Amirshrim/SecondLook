@@ -13,10 +13,11 @@ voice or text ─> understand.py ─> questions.py ─> price.py ─────
                                       └─ decision_table.json ─┘   └─ past jobs with real hours feed price.py
 
 businesses (name, logo, tax) ── owners (cookie id, rates) ──< jobs (answers, price, real hours) ──< recordings (his words)
+                                                                 ├──< remarks (not in the table, hours)
                                                                  └── quotes (number, PDF)
 ```
 
-First he enters his business and rates. Then there are two windows: the quote he works on, and all his projects. Code asks up to five checks he left out. Once the wires are cleared, the price follows every answer, and he agrees or sets his own. After three finished jobs of the same type and height, the next price uses their real hours and right prices.
+First he enters his business and rates. Then there are two windows: the quote he works on, and all his projects. Code asks up to five checks he left out. If he mentions something the table lacks, such as a wasp nest, it asks how many hours that adds. Once the wires are cleared, the price follows every answer, and he agrees or sets his own. After three finished jobs of the same type and height, the next price uses their real hours and right prices.
 
 | File | Language | What it does |
 |---|---|---|
@@ -25,7 +26,7 @@ First he enters his business and rates. Then there are two windows: the quote he
 | `app/questions.py` | Python | Picks what to ask, and the warnings |
 | `app/price.py` | Python | Hours, price, equipment, and learning from past jobs |
 | `app/quote.py`, `app/pdf.py` | Python | What the customer's quote says; draws it as a PDF with the font in `app/fonts/` |
-| `app/storage.py`, `app/schema.sql` | Python, SQL | Saves and loads; the five tables |
+| `app/storage.py`, `app/schema.sql` | Python, SQL | Saves and loads; the six tables |
 | `app/decision_table.json` | JSON | Questions, answers, hours, warnings, equipment, starting rates. To change one, edit only this file |
 | `app/saved_responses.json`, `app/sample_jobs.json` | JSON | AI responses for running without a key; made-up projects that never affect a price |
 | `web/index.html`, `web/style.css`, `web/app.js` | HTML, CSS, JavaScript | The screens, how they look, and what the buttons do |
@@ -38,7 +39,7 @@ First he enters his business and rates. Then there are two windows: the quote he
 - Code drops an answer that is not on the list, or whose quoted words he didn't say. Then we ask him.
 - He sees the words behind each answer. What he taps wins over what the AI heard.
 - A failed call is tried twice more. His words stay saved, so he can try again or finish by tapping.
-- The saved responses were written by hand and the real model has not been run yet, so we can't say how well it reads or notice if it gets worse. That check comes first next week.
+- The saved responses were written by hand. The real model has read one typed job so far, so we can't say how well it reads or notice if it gets worse. That check comes first next week.
 
 **Cost of one quote: about 1 cent (estimate).** One minute of speech at $0.0045 (`gpt-transcribe`), plus two readings of about 800 tokens in and 600 out at $1 and $5 per million (`gpt-6.1-terra`). At 1,000 customers with 40 quotes a month each (our assumption) that is about $500 a month against $30,000 in subscriptions. That needs sign-in, a limit on AI calls per phone, and Postgres instead of SQLite.
 
