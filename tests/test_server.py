@@ -1,20 +1,33 @@
 """Runs the whole workflow through the server, on saved AI responses."""
 
+from io import BytesIO
+
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
-from app import server, understand
+from app import server, storage, understand
 from app.understand import SAVED_RESPONSES, AIFailed, Reading
 
 OAK, PINE, OAK_ANSWERS, PINE_ANSWERS = [saved["text"] for saved in SAVED_RESPONSES]
 
 
-# A new phone on an empty database, with no AI key.
+BUSINESS = {
+    "name": "Tall Oak Tree Care",
+    "phone": "555-0100",
+    "valid_days": 30,
+    "tax_percent": 0,
+    "terms": "Payment is due when the job is done.",
+}
+
+
+# A phone that finished the setup, on an empty database, with no AI key.
 @pytest.fixture
 def phone(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_FILE", str(tmp_path / "test.db"))
     monkeypatch.setenv("OPENAI_API_KEY", "")
     with TestClient(server.app) as client:
+        client.put("/api/business", json=BUSINESS)
         yield client
 
 
@@ -22,8 +35,9 @@ def tap(phone, job, answers):
     return phone.put(f"/api/jobs/{job['id']}/answers", json={"answers": answers}).json()
 
 
-def agree(phone, job, price, with_crane=False):
-    body = {"price": price, "with_crane": with_crane, "tree": job["tree"], "customer": "Maple Street"}
+def agree(phone, job, price, with_crane=False, customer="Dana Miller"):
+    body = {"price": price, "with_crane": with_crane, "tree": job["tree"], "today": "2026-12-31"}
+    body |= {"customer": customer, "customer_address": "12 Maple Street", "customer_phone": ""}
     return phone.post(f"/api/jobs/{job['id']}/agree", json=body)
 
 
@@ -40,8 +54,52 @@ def test_oak_from_recording_to_log(phone):
     finished = phone.post(f"/api/jobs/{job['id']}/result", json={"actual_hours": 16, "right_price": 4500})
     assert finished.status_code == 200
     newest = phone.get("/api/jobs").json()[0]
-    assert (newest["customer"], newest["actual_hours"], newest["right_price"]) == ("Maple Street", 16, 4500)
+    assert (newest["customer"], newest["actual_hours"], newest["right_price"]) == ("Dana Miller", 16, 4500)
     assert phone.put(f"/api/jobs/{job['id']}/answers", json={}).status_code == 409
+
+
+def test_the_quote_is_a_pdf_and_keeps_its_number_when_changed(phone):
+    job = quoted_oak(phone)
+    address = f"/api/jobs/{job['id']}/quote.pdf"
+    assert phone.get(address).content.startswith(b"%PDF")
+    job = tap(phone, job, {"stump": "Yes"})
+    assert job["customer_address"] == "12 Maple Street"  # he doesn't type it again
+    assert phone.get(address).status_code == 404  # the old quote can't be sent by mistake
+    agree(phone, job, 3800)
+    assert storage.load_quote(job["id"])["number"] == 1
+    agree(phone, quoted_oak(phone), 3560)
+    assert storage.load_quote(job["id"] + 1)["number"] == 2
+
+
+def test_a_quote_with_long_texts_fits_on_one_page(phone):
+    long_name = "Tall Oak Tree Care and Land Clearing Company of North Ohio"
+    phone.put(
+        "/api/business",
+        json={**BUSINESS, "name": long_name, "tax_percent": 7.25, "terms": "Long terms. " * 24},
+    )
+    picture = BytesIO()
+    Image.new("RGB", (100, 100)).save(picture, "PNG")
+    phone.put("/api/business/logo", files={"logo": picture.getvalue()})
+    job = quoted_oak(phone)
+    assert b"/Count 1\n" in storage.load_quote(job["id"])["pdf"]
+
+
+def test_no_quote_without_a_customer_or_a_business(phone):
+    job = tap(phone, quoted_oak(phone), {})
+    assert agree(phone, job, 3560, customer=" ").status_code == 422
+    phone.cookies.clear()
+    job = phone.post("/api/jobs", data={"text": OAK}).json()
+    assert "business" in agree(phone, job, 3560).json()["detail"]
+
+
+def test_a_logo_must_be_a_picture(phone):
+    assert phone.put("/api/business/logo", files={"logo": ("logo.png", b"not a picture")}).status_code == 422
+    picture = BytesIO()
+    Image.new("RGB", (2000, 1000), "green").save(picture, "PNG")
+    assert phone.put("/api/business/logo", files={"logo": picture.getvalue()}).json()["logo"] is True
+    phone.put("/api/business", json=BUSINESS)  # changing other details keeps the logo
+    assert phone.get("/api/start").json()["business"]["logo"] is True
+    assert phone.get(f"/api/jobs/{quoted_oak(phone)['id']}/quote.pdf").status_code == 200
 
 
 def test_customer_refusing_a_crane_does_not_close_the_question(phone):

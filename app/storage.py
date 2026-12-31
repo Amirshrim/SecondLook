@@ -58,6 +58,54 @@ def save_rates(owner_id: str, rates: dict[str, int]) -> None:
         database.execute("UPDATE owners SET rates = ? WHERE id = ?", (json.dumps(rates), owner_id))
 
 
+# Loads what he told us about his business, or None if he hasn't yet.
+def load_business(owner_id: str) -> dict[str, Any] | None:
+    with open_database() as database:
+        row = database.execute("SELECT * FROM businesses WHERE owner_id = ?", (owner_id,)).fetchone()
+    return {**json.loads(row["details"]), "logo": row["logo"]} if row else None
+
+
+# Saves his business. A logo from before stays.
+def save_business(owner_id: str, details: dict[str, Any]) -> None:
+    with open_database() as database:
+        database.execute(
+            "INSERT INTO businesses (owner_id, details) VALUES (?, ?) "
+            "ON CONFLICT (owner_id) DO UPDATE SET details = excluded.details",
+            (owner_id, json.dumps(details)),
+        )
+
+
+def save_logo(owner_id: str, logo: bytes) -> None:
+    with open_database() as database:
+        database.execute("UPDATE businesses SET logo = ? WHERE owner_id = ?", (logo, owner_id))
+
+
+# Loads the quote of one job, or None if he hasn't agreed to a price yet.
+def load_quote(job_id: int) -> dict[str, Any] | None:
+    with open_database() as database:
+        row = database.execute("SELECT * FROM quotes WHERE job_id = ?", (job_id,)).fetchone()
+    return dict(row) if row else None
+
+
+# Finds the number for his next new quote.
+def next_quote_number(owner_id: str) -> int:
+    with open_database() as database:
+        row = database.execute(
+            "SELECT MAX(number) AS last FROM quotes JOIN jobs ON jobs.id = job_id WHERE owner_id = ?",
+            (owner_id,),
+        ).fetchone()
+    return (row["last"] or 0) + 1
+
+
+def save_quote(job_id: int, number: int, customer_address: str, customer_phone: str, pdf: bytes) -> None:
+    with open_database() as database:
+        database.execute(
+            "INSERT OR REPLACE INTO quotes (job_id, number, customer_address, customer_phone, pdf) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (job_id, number, customer_address, customer_phone, pdf),
+        )
+
+
 # Turns a database row into a job, with the JSON columns unpacked. The owner id works like a password, so it stays here.
 def unpack(row: sqlite3.Row) -> dict[str, Any]:
     job = {**dict(row), **{column: json.loads(row[column]) for column in JSON_COLUMNS}}

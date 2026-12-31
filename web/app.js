@@ -3,9 +3,10 @@
 
 const LONGEST_RECORDING = 120000; // two minutes, in milliseconds
 
-let settings; // rates, questions and examples, loaded once when the page opens
+let settings; // his business, his rates, questions and examples, loaded once when the page opens
 let job; // the job on the screen
 let withCrane; // which price option he picked
+let quoteFile; // the PDF of the quote on the screen, ready to send
 
 const find = (id) => document.getElementById(id);
 const dollars = (amount) => "$" + amount.toLocaleString("en-US");
@@ -65,7 +66,7 @@ function setWaiting(isWaiting) {
 // Reads a form into an object, with number fields as numbers.
 function readForm(form) {
   const values = {};
-  for (const input of form.querySelectorAll("input")) {
+  for (const input of form.querySelectorAll("input:not([type=file]), textarea")) {
     values[input.name] = input.type === "number" ? Number(input.value) : input.value;
   }
   return values;
@@ -176,6 +177,18 @@ function showExamples(answersFor) {
 
 // --- The screens ---
 
+function showBusiness() {
+  const form = find("business-form");
+  form.elements.logo.value = "";
+  if (settings.business) {
+    for (const name of ["name", "phone", "valid_days", "tax_percent", "terms"]) {
+      form.elements[name].value = settings.business[name];
+    }
+  }
+  find("logo-saved").hidden = !settings.business?.logo;
+  showScreen("business");
+}
+
 function showRates() {
   for (const [name, amount] of Object.entries(settings.rates)) find("rates-form").elements[name].value = amount;
   showScreen("rates");
@@ -250,7 +263,9 @@ function showPrice() {
   markRings(document.querySelectorAll(".ring").length);
   find("options").replaceChildren(...job.options.map(makeOption));
   find("agree-form").elements.tree.value = job.tree;
-  find("agree-form").elements.customer.value = job.customer;
+  for (const name of ["customer", "customer_address", "customer_phone"]) {
+    find("agree-form").elements[name].value = job[name];
+  }
   if (hasPrice) chooseOption(0);
   // A removal also lists the checks nobody asked about, so nothing is hidden from him.
   showHeard(settings.factors.filter((factor) => factor.id in job.answers || job.answers.job === "Removal"));
@@ -288,13 +303,41 @@ function chooseOption(index) {
 function showQuote() {
   const isFinished = job.actual_hours !== null;
   find("quote-text").textContent = job.quote;
-  find("text-customer").href = "sms:?&body=" + encodeURIComponent(job.quote);
+  find("open-quote").onclick = () => window.open(quoteAddress());
+  loadQuoteFile();
   find("change-quote").hidden = isFinished;
   find("result-form").hidden = isFinished;
   find("result-form").reset();
   find("result-form").elements.right_price.value = job.price;
   find("result-text").textContent = isFinished ? describeResult(job) : "";
   showScreen("quote");
+}
+
+const quoteAddress = () => `/api/jobs/${job.id}/quote.pdf`;
+
+// Loads the PDF in advance, because a phone lets us open its share menu only right after a tap.
+async function loadQuoteFile() {
+  const quotedJob = job;
+  quoteFile = null;
+  const response = await fetch(quoteAddress()).catch(() => null);
+  const pdf = response?.ok ? await response.blob() : null;
+  // He may have opened another job while this one loaded. A customer must never get someone else's quote.
+  if (pdf && job === quotedJob) quoteFile = new File([pdf], "Quote.pdf", { type: "application/pdf" });
+}
+
+// Opens the phone's share menu with the PDF and the message, so he picks texting, email or another app.
+function sendQuote() {
+  if (!quoteFile) {
+    notify("The PDF is still loading. Tap Send again in a moment.");
+    loadQuoteFile();
+    return;
+  }
+  const quote = { files: [quoteFile], text: job.quote };
+  if (!navigator.canShare?.(quote)) {
+    notify("This browser can't send files. Tap See the PDF, and send it from there.");
+    return;
+  }
+  navigator.share(quote).catch(() => {}); // he closed the menu without sending
 }
 
 const describeResult = (done) =>
@@ -324,7 +367,7 @@ async function showLog() {
 
 // --- Connecting the buttons and opening the page ---
 
-const screens = { record: showRecord, log: showLog, rates: showRates };
+const screens = { record: showRecord, log: showLog, business: showBusiness };
 for (const button of document.querySelectorAll("[data-goto]")) {
   button.onclick = () => {
     notify();
@@ -337,6 +380,23 @@ find("record-button").onclick = startRecording;
 find("type-form").onsubmit = (event) => {
   event.preventDefault();
   sendWords(find("typed-text").value);
+};
+
+find("business-form").onsubmit = async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const tryAgain = () => form.requestSubmit();
+  const business = await send("PUT", "/api/business", readForm(form), tryAgain);
+  if (!business) return;
+  settings.business = business;
+  const logo = form.elements.logo.files[0];
+  if (logo) {
+    const picture = new FormData();
+    picture.append("logo", logo);
+    // A logo that can't be read shows a message, and he goes on without it.
+    settings.business = (await send("PUT", "/api/business/logo", picture, tryAgain)) ?? business;
+  }
+  showRates();
 };
 
 find("rates-form").onsubmit = async (event) => {
@@ -352,8 +412,14 @@ find("utility-called").onclick = () =>
 
 find("agree-form").onsubmit = (event) => {
   event.preventDefault();
-  sendJob("POST", `/api/jobs/${job.id}/agree`, { ...readForm(event.target), with_crane: withCrane });
+  sendJob("POST", `/api/jobs/${job.id}/agree`, {
+    ...readForm(event.target),
+    with_crane: withCrane,
+    today: new Date().toLocaleDateString("en-CA"), // written as 2026-12-31
+  });
 };
+
+find("send-quote").onclick = sendQuote;
 
 find("change-quote").onclick = () => sendAnswers({});
 
@@ -362,12 +428,13 @@ find("result-form").onsubmit = (event) => {
   sendJob("POST", `/api/jobs/${job.id}/result`, readForm(event.target));
 };
 
-// Opens the page: the first time he sets his rates, after that he can record right away.
+// Opens the page: the first time he tells us about his business and rates, after that he can record right away.
 async function openPage() {
   settings = await send("GET", "/api/start", null, openPage);
   if (!settings) return;
-  if (settings.rates_are_set) showRecord();
-  else showRates();
+  if (!settings.business) showBusiness();
+  else if (!settings.rates_are_set) showRates();
+  else showRecord();
 }
 
 openPage();

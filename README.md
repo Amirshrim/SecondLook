@@ -8,14 +8,15 @@ Describe the tree, answer a few questions, get a price. A phone page for the per
 
 ```
 voice or text ─> understand.py ─> questions.py ─> price.py ─────> quote.py ─> customer
-(saved first)    AI: words into   what is still   hours x         fixed
-                 listed answers   missing         his rate        sentences
+(saved first)    AI: words into   what is still   hours x         PDF with
+                 listed answers   missing         his rate        his logo
                                       └─ decision_table.json ─┘   └─ past jobs with real hours feed price.py
 
-owners (cookie id, rates) ──< jobs (answers, agreed price, real hours) ──< recordings (what he said)
+businesses (name, logo, tax) ── owners (cookie id, rates) ──< jobs (answers, price, real hours) ──< recordings (his words)
+                                                                 └── quotes (number, PDF)
 ```
 
-He sets his crew's hourly rate once. The AI picks answers from the table, and code asks up to five checks he left out, then what the price includes. Code calculates the price, and he agrees or types his own. After three of his own finished jobs of the same type and height, the next price uses their real hours and right prices.
+The first time, he tells us about his business and sets his rates. The AI picks answers from the table, and code asks up to five checks he left out, then what the price includes. Code calculates the price, and he agrees or types his own. After three of his own finished jobs of the same type and height, the next price uses their real hours and right prices.
 
 | File | Language | What it does |
 |---|---|---|
@@ -23,8 +24,8 @@ He sets his crew's hourly rate once. The AI picks answers from the table, and co
 | `app/understand.py` | Python | The AI part: voice to text, text to listed answers |
 | `app/questions.py` | Python | Picks what to ask, and the warnings |
 | `app/price.py` | Python | Hours, price, equipment, and learning from past jobs |
-| `app/quote.py` | Python | Writes the customer's message |
-| `app/storage.py`, `app/schema.sql` | Python, SQL | Saves and loads; the three tables |
+| `app/quote.py`, `app/pdf.py` | Python | What the customer's quote says; draws it as a PDF with the font in `app/fonts/` |
+| `app/storage.py`, `app/schema.sql` | Python, SQL | Saves and loads; the five tables |
 | `app/decision_table.json` | JSON | Questions, answers, hours, warnings, equipment, starting rates. To change one, edit only this file |
 | `app/saved_responses.json`, `app/sample_jobs.json` | JSON | AI responses for running without a key; made-up jobs that fill the log and never affect a price |
 | `web/index.html`, `web/style.css`, `web/app.js` | HTML, CSS, JavaScript | The screens, how they look (with the title font), and what the buttons do |
@@ -78,15 +79,15 @@ Claude Code did the work as separate agents: one wrote the product, one reviewed
 
 | What the AI got wrong | How it was caught | Fix |
 |---|---|---|
+| Opening two quotes quickly could send one customer the other one's PDF | Reviewing agent, slowing the first PDF down | `2eae92f` |
 | Made-up sample jobs replaced the owner's rate: he set $350 an hour and got a price at $240 | Reviewing agent, pricing a pine as a new owner | `b21f06e` |
 | He could get seven questions instead of five | Building agent, running the rules twice in a row like the server | `8ef32c5` |
 | A trim was charged $260 for a stump, and the customer's message didn't say so | Building agent, comparing the price with the message | `b42fe93` |
-| "Everything goes out by hand", but also "bring a mini loader" | Building agent, reading the oak's price screen | `431d949` |
 
 ## Time and what's next
 
 Started 11:26 on 2026-12-31 (Israel time). This version was ready about 1.5 hours later.
 
-- **Cut:** sign-in, a Jobber connection, sending from our own number.
+- **Cut:** sign-in, a Jobber connection, a link the customer can sign.
 - **Breaks first:** the cookie. A cleared browser or a new phone loses his log. Then our guessed hours.
 - **Next week:** run the examples through the real model on a schedule, and check the hours against real jobs.

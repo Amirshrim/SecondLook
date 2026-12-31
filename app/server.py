@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import date
 from pathlib import Path
 from typing import Annotated, Any
 from uuid import uuid4
@@ -9,15 +10,18 @@ from uuid import uuid4
 from dotenv import load_dotenv
 from fastapi import Cookie, Depends, FastAPI, Form, HTTPException, Request, Response, UploadFile
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from PIL import Image
+from pydantic import BaseModel, ConfigDict, Field
 
 from app import storage
+from app.pdf import clean_logo, draw_quote
 from app.price import price_options, wires_are_cleared
 from app.questions import FACTORS, TABLE, choose_questions, keep_valid, next_question, warnings
-from app.quote import write_quote
+from app.quote import quote_sections, wood_note, write_message
 from app.understand import SAVED_RESPONSES, AIFailed, has_key, transcribe, understand
 
 MAX_AUDIO_BYTES = 10_000_000  # a safety net: the phone already stops recording after two minutes
+MAX_LOGO_BYTES = 10_000_000  # a photo from a phone fits
 ONE_YEAR = 365 * 24 * 60 * 60
 
 load_dotenv()  # reads the AI key from the .env file, if there is one
@@ -42,16 +46,29 @@ class Rates(BaseModel):
     haul: int = Field(ge=0, le=100_000)
 
 
+class Business(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=60)
+    phone: str = Field(min_length=1, max_length=30)
+    valid_days: int = Field(ge=1, le=365)
+    tax_percent: float = Field(ge=0, le=30)
+    terms: str = Field(max_length=300)
+
+
 class TappedAnswers(BaseModel):
     answers: dict[str, str] = {}
     utility_called: bool | None = None
 
 
 class AgreedPrice(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
     price: int = Field(gt=0, le=1_000_000)
     with_crane: bool
-    tree: str = Field(max_length=60)
-    customer: str = Field(max_length=100)
+    tree: str = Field(max_length=30)
+    customer: str = Field(min_length=1, max_length=60)
+    customer_address: str = Field(max_length=100)
+    customer_phone: str = Field(max_length=30)
+    today: date  # from his phone, because on the server it may already be tomorrow
 
 
 class Result(BaseModel):
@@ -168,14 +185,23 @@ def describe_job(job: dict[str, Any], owner_id: str, problem: str | None = None)
     # Only his own finished jobs count. The made-up samples must never change his price.
     own_jobs = [saved for saved in storage.load_jobs(owner_id) if not saved["is_sample"]]
     past_jobs = [saved for saved in own_jobs if saved["actual_hours"] is not None]
+    quote = storage.load_quote(job["id"]) or {}
     return {
         **job,
+        "customer_address": quote.get("customer_address", ""),
+        "customer_phone": quote.get("customer_phone", ""),
         "problem": problem,
         "has_unread": bool(storage.load_unread_recordings(job["id"])),
         "question": question,
         "warnings": warnings(answers, job["utility_called"]),
         "options": price_options(answers, rates_of(owner_id), past_jobs) if ready else [],
     }
+
+
+# Shows his business without the logo picture itself, only whether there is one.
+def describe_business(owner_id: str) -> dict[str, Any] | None:
+    business = storage.load_business(owner_id)
+    return business and {**business, "logo": business["logo"] is not None}
 
 
 # --- The addresses ---
@@ -187,9 +213,29 @@ def start(owner_id: Owner) -> dict[str, Any]:
     return {
         "rates": rates_of(owner_id),
         "rates_are_set": storage.load_rates(owner_id) is not None,
+        "business": describe_business(owner_id),
         "factors": TABLE["factors"],
         "examples": [] if has_key() else SAVED_RESPONSES,
     }
+
+
+@app.put("/api/business")
+def set_business(owner_id: Owner, business: Business) -> dict[str, Any] | None:
+    storage.save_business(owner_id, business.model_dump())
+    return describe_business(owner_id)
+
+
+@app.put("/api/business/logo")
+def set_logo(owner_id: Owner, logo: UploadFile) -> dict[str, Any] | None:
+    if (logo.size or 0) > MAX_LOGO_BYTES:
+        raise HTTPException(413, "This picture is too big. Everything else was saved.")
+    try:
+        storage.save_logo(owner_id, clean_logo(logo.file.read()))
+    except (OSError, ValueError, Image.DecompressionBombError) as error:
+        raise HTTPException(
+            422, "This logo is not a picture we can read. Everything else was saved."
+        ) from error
+    return describe_business(owner_id)
 
 
 @app.put("/api/rates")
@@ -245,23 +291,55 @@ def read_again(owner_id: Owner, job: Job) -> dict[str, Any]:
     return describe_job(job, owner_id, read_recordings(job))
 
 
-# Step 3: he agrees to a price, ours or his own, and gets the text for the customer.
+# Step 3: he agrees to a price, ours or his own, and gets the quote for the customer.
 @app.post("/api/jobs/{job_id}/agree")
 def agree_on_price(owner_id: Owner, job: Job, agreed: AgreedPrice) -> dict[str, Any]:
     refuse_if_finished(job)
+    business = storage.load_business(owner_id)
+    if business is None:
+        raise HTTPException(
+            409, "Tell us about your business in Setup first, so the quote has your name on it."
+        )
     options = describe_job(job, owner_id)["options"]
     option = next((option for option in options if option["with_crane"] == agreed.with_crane), None)
     if option is None:
         raise HTTPException(409, "Answer the questions first, then agree to a price.")
+    old_quote = storage.load_quote(job["id"])
+    number = old_quote["number"] if old_quote else storage.next_quote_number(owner_id)
+    what_he_agreed = (job["answers"], agreed.tree, agreed.price, agreed.with_crane)
+    pdf = draw_quote(
+        business=business,
+        logo=business["logo"],
+        number=f"Q-{agreed.today.year}-{number:03}",
+        day=agreed.today,
+        customer={
+            "name": agreed.customer,
+            "address": agreed.customer_address,
+            "phone": agreed.customer_phone,
+        },
+        sections=quote_sections(*what_he_agreed, rates_of(owner_id), calculated_price=option["price"]),
+        price=agreed.price,
+        note=wood_note(job["answers"]),
+    )
+    storage.save_quote(job["id"], number, agreed.customer_address, agreed.customer_phone, pdf)
     saved = {
         "price": agreed.price,
-        "tree": agreed.tree.strip(),
-        "customer": agreed.customer.strip(),
-        "quote": write_quote(job["answers"], agreed.tree.strip(), agreed.price, agreed.with_crane),
+        "tree": agreed.tree,
+        "customer": agreed.customer,
+        "quote": write_message(*what_he_agreed, business),
         **{column: option[column] for column in ("hours", "hours_before_learning", "extras_cost")},
     }
     storage.update_job(job["id"], **saved)
     return describe_job({**job, **saved}, owner_id)
+
+
+# The quote as a PDF file, exactly as it was when he agreed to it.
+@app.get("/api/jobs/{job_id}/quote.pdf")
+def show_quote(job: Job) -> Response:
+    quote = storage.load_quote(job["id"])
+    if quote is None or job["price"] is None:
+        raise HTTPException(404, "This job has no quote yet.")
+    return Response(quote["pdf"], media_type="application/pdf")
 
 
 # Step 4, after the job: how long it really took and what the right price was. The next prices learn from it.

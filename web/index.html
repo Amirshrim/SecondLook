@@ -34,7 +34,7 @@
       <nav>
         <button data-goto="record">New</button>
         <button data-goto="log">Log</button>
-        <button data-goto="rates">Rates</button>
+        <button data-goto="business">Setup</button>
       </nav>
     </header>
 
@@ -42,7 +42,22 @@
     <button id="try-again" hidden>Try again</button>
 
     <main>
-      <!-- First visit, and later to change a rate -->
+      <!-- First visit, and later from Setup: his business, then his rates -->
+      <section id="business" hidden>
+        <h1>Tell me about your business</h1>
+        <p>This goes on every quote, so it looks like yours. You only do it once.</p>
+        <form id="business-form">
+          <label>Business name<input name="name" maxlength="60" autocomplete="organization" required /></label>
+          <label>Phone<input name="phone" type="tel" maxlength="30" autocomplete="tel" required /></label>
+          <label>Logo, if you have one<input name="logo" type="file" accept="image/png,image/jpeg" /></label>
+          <p id="logo-saved" hidden>Your logo is saved. Choose a file only to replace it.</p>
+          <label>A quote is good for (days)<input name="valid_days" type="number" min="1" max="365" value="30" inputmode="numeric" required /></label>
+          <label>Sales tax you add (%), or 0<input name="tax_percent" type="number" min="0" max="30" step="any" value="0" inputmode="decimal" required /></label>
+          <label>Your usual terms<textarea name="terms" rows="3" maxlength="300">Payment is due when the job is done.</textarea></label>
+          <button class="main">Save my business</button>
+        </form>
+      </section>
+
       <section id="rates" hidden>
         <h1>What do you charge?</h1>
         <p>Every price starts from your crew rate. These are starting numbers, so put in your own.</p>
@@ -97,8 +112,10 @@
         <div id="options"></div>
         <form id="agree-form">
           <label>Your price ($)<input name="price" type="number" min="1" inputmode="numeric" required /></label>
-          <label>Tree<input name="tree" maxlength="60" placeholder="red oak" /></label>
-          <label>Customer or address, for your log<input name="customer" maxlength="100" /></label>
+          <label>Tree<input name="tree" maxlength="30" placeholder="red oak" /></label>
+          <label>Customer's name<input name="customer" maxlength="60" required /></label>
+          <label>Customer's address, if you want it on the quote<input name="customer_address" maxlength="100" /></label>
+          <label>Customer's phone, if you want it on the quote<input name="customer_phone" type="tel" maxlength="30" /></label>
           <button class="main">Agree and write the quote</button>
         </form>
       </section>
@@ -113,7 +130,8 @@
       <section id="quote" hidden>
         <h1>Quote for the customer</h1>
         <p id="quote-text"></p>
-        <a id="text-customer" class="main">Text it to the customer</a>
+        <button id="send-quote" class="main">Send it to the customer</button>
+        <button id="open-quote">See the PDF</button>
         <button id="change-quote">Change the price or an answer</button>
         <form id="result-form">
           <h2>After the job</h2>
