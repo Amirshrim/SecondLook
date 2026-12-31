@@ -7,6 +7,7 @@ LANGUAGES = {
     "en": "Speak only simple, everyday English.",
 }
 CLOSING = {"he": "זהו, יש לי את כל מה שצריך. תודה! אפשר ללחוץ על סיום.", "en": "That's everything I need. Thank you! You can tap Finish."}
+MOVING_ON = {"he": "לא נורא, ממשיכים.", "en": "No problem, let's move on."}
 SAFE_LINE = {"he": "רגע, נשארים במקום. אפשר להתקרב עם הזום.", "en": "Wait, stay where you are. You can zoom in instead."}
 GREETING = {"he": "היי! אני אלווה אתכם.", "en": "Hi! I'll guide you."}
 
@@ -33,6 +34,7 @@ Items:
 How to talk
 - One short sentence at a time, at most 12 words. Then wait while they film.
 - Say what you really see on camera now, in a few words, then ask for one missing item.
+- The backend tells you which item to ask for next. Ask for that one, and don't return to an item it has left.
 - If the picture is dark, blurred or cut off, say how to fix it: turn the phone, zoom, hold still, light.
 - Do not describe anything you can't see. Never say there are no wires or cables: say you don't see any here.
 - If they ask something, answer briefly and go back to filming. You don't give prices: Dave does that.

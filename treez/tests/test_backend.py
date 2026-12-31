@@ -34,8 +34,10 @@ def test_uncertain_is_half_and_can_be_improved():
 
 def test_an_item_asked_in_vain_waits_behind_the_others():
     c = Checklist("plant")
-    c.asked["size"] = 3
+    c.tries["size"] = 1
     assert c.next()["id"] == "wires"
+    c.tries = dict.fromkeys(c.items, 2)
+    assert c.next() is None
 
 
 @pytest.mark.parametrize("line", ["צעד אחד אחורה בבקשה", "לכו קצת אחורה", "טפסו על הכיסא", "Please step back", "Move back a bit", "Now climb up"])
@@ -105,3 +107,23 @@ def test_the_call_ends_when_its_time_is_over(monkeypatch):
 
     asyncio.run(asyncio.wait_for(call.Call("tree", "en", phone).run("offer"), 5))
     assert model.sent[-1]["type"] == "session.close"
+
+
+def test_the_call_moves_on_from_an_item_that_does_not_work(monkeypatch):
+    monkeypatch.setattr(call, "ITEM_SECONDS", 0)
+    model, shown = FakeModel(), []
+    monkeypatch.setattr(call, "AsyncOpenAI", fake_client(model))
+
+    async def phone(message):
+        shown.append(message.get("next"))
+
+    talk = call.Call("plant", "en", phone)
+
+    async def film():
+        running = asyncio.create_task(talk.run("offer"))
+        await asyncio.sleep(1.2)
+        await talk.close()
+        await running
+
+    asyncio.run(film())
+    assert [item for item in shown if item][:3] == ["size", "wires", "around"]

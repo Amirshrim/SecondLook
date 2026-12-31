@@ -10,12 +10,13 @@ import time
 
 from checklist import Checklist
 from openai import AsyncOpenAI
-from prompts import CLOSING, GREETING, LANGUAGES, SAFE_LINE, SAVE, UNSAFE, save_tool, talk
+from prompts import CLOSING, GREETING, LANGUAGES, MOVING_ON, SAFE_LINE, SAVE, UNSAFE, save_tool, talk
 
 LIVE_MODEL = "gpt-live-1.2"  # sees video and speaks
 SAVE_MODEL = "gpt-6-luna"  # turns what was said into checklist entries
 MAX_SECONDS = 180
-QUIET_SECONDS = 9  # after this much silence, ask for the next item
+QUIET_SECONDS = 9  # after this much silence, ask again
+ITEM_SECONDS = 20  # after this long on one item, move on to another
 
 
 class Call:
@@ -25,6 +26,7 @@ class Call:
         self.to_phone = to_phone  # sends one message to the phone
         self.caption = ""
         self.last_voice = time.monotonic()
+        self.current, self.current_since = None, 0  # the item we are asking for
         self.waiting_results = False
         self.closing = False
 
@@ -69,26 +71,32 @@ class Call:
     async def keep_going(self):
         """Greets, breaks long silences by asking for the next item, and ends the call when its time is over."""
         started = time.monotonic()
-        await asyncio.sleep(1)
         await self.ask_next(GREETING[self.language] + " ")
         while time.monotonic() - started < MAX_SECONDS:
             await asyncio.sleep(0.5)
             quiet = time.monotonic() - self.last_voice
             if self.closing and quiet > 3:
                 break  # everything is collected and the goodbye was said
-            if quiet > QUIET_SECONDS:
+            if self.current and time.monotonic() - self.current_since > ITEM_SECONDS:
+                self.list.tries[self.current] += 1
+                await self.ask_next(MOVING_ON[self.language] + " ")
+            elif quiet > QUIET_SECONDS:
                 await self.ask_next()
         await self.close()
 
-    async def ask_next(self, opening=""):
+    async def move_to_next(self):
+        """Shows the phone which item is next, and returns the sentence that asks for it."""
         item = self.list.next()
         if item is None:
-            self.closing = True
-            await self.speak(CLOSING[self.language])
-            return
-        self.list.asked[item["id"]] += 1
-        await self.to_phone({"next": item["id"]})
-        await self.speak(opening + item["ask"][self.language])
+            self.closing, self.current = True, None
+            return CLOSING[self.language]
+        if item["id"] != self.current:
+            self.current, self.current_since = item["id"], time.monotonic()
+            await self.to_phone({"next": item["id"]})
+        return item["ask"][self.language]
+
+    async def ask_next(self, opening=""):
+        await self.speak(opening + await self.move_to_next())
 
     async def handle(self, event):
         if event.type == "session.output_transcript.delta":
@@ -96,6 +104,8 @@ class Call:
         elif event.type == "session.input_transcript.delta":
             self.last_voice = time.monotonic()
             self.caption = ""
+        elif event.type == "session.delegation.created":
+            await self.to_phone({"picture": True})  # the model has just seen something: keep a picture of it
         elif event.type == "response.event":
             await self.handle_saving(event.event)
         elif event.type == "error":
@@ -119,11 +129,7 @@ class Call:
             if self.list.save(**answer):
                 print("Saved:", json.dumps(answer, ensure_ascii=False), flush=True)
                 await self.to_phone({"found": {"id": answer["item"], **self.list.found[answer["item"]]}, "score": self.list.score()})
-            following = self.list.next()
-            if following:
-                await self.to_phone({"next": following["id"]})
-            say = following["ask"][self.language] if following else CLOSING[self.language]
-            self.closing = following is None
+            say = await self.move_to_next()
             output = {"type": "function_call_output", "call_id": event["item"]["call_id"], "output": json.dumps({"next": say}, ensure_ascii=False)}
             await self.model.send({"type": "response.item.create", "item": output})
             self.waiting_results = True

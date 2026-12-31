@@ -1,6 +1,7 @@
 """Makes plant.mjpeg, a pretend phone camera, by moving over one photo. Needs ffmpeg."""
 
 import io
+import itertools
 import pathlib
 
 from PIL import Image
@@ -15,7 +16,7 @@ photo = Image.open(HERE / "plant.jpg").convert("RGB")
 with (HERE / "plant.mjpeg").open("wb") as video:
     for frame in range(STOPS[-1][0] * FPS):
         t = frame / FPS
-        a, b = next((a, b) for a, b in zip(STOPS, STOPS[1:], strict=False) if a[0] <= t < b[0])
+        a, b = next((a, b) for a, b in itertools.pairwise(STOPS) if a[0] <= t < b[0])
         x, y, w = (p + (q - p) * (t - a[0]) / (b[0] - a[0]) for p, q in zip(a[1:], b[1:], strict=True))
         box = (x - w / 2, y - w / 2, x + w / 2, y + w / 2)
         out = io.BytesIO()

@@ -73,7 +73,7 @@ $('lang').onclick = () => { language = language === 'he' ? 'en' : 'he'; drawLang
 // ---------- Camera ----------
 const ARC = 2 * Math.PI * 28;
 for (const id of ['arc', 'arc2']) { $(id).style.strokeDasharray = ARC; $(id).style.strokeDashoffset = ARC; }
-let clockStart = 0, talkTimer, wakeLock;
+let clockStart = 0, talkTimer, wakeLock, seen = '';
 async function startFilming() {
   if (call) return;
   $('next').textContent = 'Opening the camera…';
@@ -81,8 +81,8 @@ async function startFilming() {
   try { await call.start(language, $('video'), $('voice')); }
   catch (e) { call.stop(e.name === 'NotAllowedError' ? 'Allow the camera and the microphone, then tap again' : e.name === 'NotFoundError' ? 'No camera was found' : 'The camera did not open. Tap to try again'); return; }
   if (call.over) return;
-  found = {}; score = 0; clockStart = performance.now();
-  $('line').textContent = ''; $('mute').textContent = 'Mute me'; $('mute').setAttribute('aria-pressed', false);
+  found = {}; score = 0; seen = ''; clockStart = performance.now();
+  $('line').textContent = language === 'he' ? 'מתחברים…' : 'Connecting…'; $('mute').textContent = 'Mute me'; $('mute').setAttribute('aria-pressed', false);
   $('say').dir = language === 'he' ? 'rtl' : 'ltr';
   $('video').hidden = false; $('yard').hidden = true;
   drawChips(); drawScore(); show('cam');
@@ -93,8 +93,9 @@ function onMessage(message) {
     $('line').textContent = message.caption; $('say').classList.add('talk');
     clearTimeout(talkTimer); talkTimer = setTimeout(() => $('say').classList.remove('talk'), 1200);
   }
+  if (message.picture) seen = takePicture();
   if (message.found) {
-    found[message.found.id] = { ...message.found, picture: takePicture() };
+    found[message.found.id] = { ...message.found, picture: seen || takePicture() };
     score = message.score; drawScore(); navigator.vibrate?.(30);
   }
   if (message.found || message.next) drawChips(message.next);

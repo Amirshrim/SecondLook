@@ -4,7 +4,7 @@ import json
 import pathlib
 
 SUBJECTS = json.loads((pathlib.Path(__file__).parent / "subjects.json").read_text())
-PATIENCE = 3  # how many times to ask for an item before moving on to another one
+TRIES = 2  # how many times we come back to an item before leaving it to Dave
 
 
 class Checklist:
@@ -12,7 +12,7 @@ class Checklist:
         self.subject = SUBJECTS[subject]
         self.items = {item["id"]: item for item in self.subject["items"]}
         self.found = {}  # item id -> {"state": "ok" or "half", "note": "..."}
-        self.asked = dict.fromkeys(self.items, 0)
+        self.tries = dict.fromkeys(self.items, 0)  # how many times each item was given up
 
     def save(self, item, state, note):
         """Keeps one detail. A clear answer may replace an uncertain one, never the other way round."""
@@ -24,9 +24,9 @@ class Checklist:
         return True
 
     def next(self):
-        """The first missing item. One that was asked for in vain waits behind the others."""
-        missing = [item for item in self.items.values() if item["id"] not in self.found]
-        return min(missing, key=lambda item: self.asked[item["id"]] // PATIENCE, default=None)
+        """The item to ask for now. One that didn't work waits behind the others. None when there is nothing left to try."""
+        missing = [item for item in self.items.values() if item["id"] not in self.found and self.tries[item["id"]] < TRIES]
+        return min(missing, key=lambda item: self.tries[item["id"]], default=None)
 
     def score(self):
         """Out of 100. An uncertain detail is worth half."""
