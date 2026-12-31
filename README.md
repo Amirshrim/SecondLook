@@ -17,7 +17,7 @@ businesses (name, logo, tax) ── owners (cookie id, rates) ──< jobs (answ
                                                                  └── quotes (number, PDF)
 ```
 
-First he enters his business and rates. One window has the quote, the other all his projects. Once the wires are cleared, the price follows every answer, and he agrees or sets his own. If he mentions something new, such as a wasp nest, he gives its hours and the next job asks about it. Each similar finished job, up to three, moves the next price a third closer to his real hours and rate.
+First he enters his business and rates. Once the wires are cleared, the price follows every answer, and he agrees or sets his own. If he mentions something new, such as a wasp nest, he gives its hours and the next job asks about it. Each similar finished job, up to three, moves the next price a third closer to his real hours and rate.
 
 | File | Language | What it does |
 |---|---|---|
@@ -74,7 +74,7 @@ Claude Code did the work as separate agents: product, screens, review, pipeline,
 |---|---|---|
 | Something he said that is not in the table was ignored | Amir, asking about new things | `765e104` |
 | It didn't learn new things from job to job | Amir, asking about learning | `6fede90` |
-| A recording of only wind made an empty job, with no message | Amir asked, an agent's test confirmed it | `3837e0d` |
+| A recording of only wind silently made an empty job | Amir asked, an agent tested it | `3837e0d` |
 | A customer could get another customer's PDF | Reviewing agent, slowing one PDF down | `2eae92f` |
 
 ## Time and what's next
