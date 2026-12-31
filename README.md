@@ -26,8 +26,7 @@ Once the wires are cleared, the price follows every answer. If he mentions somet
 | `app/questions.py`, `app/remarks.py`, `app/price.py` | Python | What to ask, and the warnings; his own questions; hours, price, equipment, and learning |
 | `app/quote.py`, `app/pdf.py` | Python | What the customer's quote says; draws it as a PDF with the font in `app/fonts/` |
 | `app/storage.py`, `app/schema.sql` | Python, SQL | Saves and loads; the seven tables |
-| `app/decision_table.json` | JSON | Questions, answers, hours, warnings, equipment, rates. To change one, edit only this |
-| `app/saved_responses.json`, `app/sample_jobs.json` | JSON | Real AI responses for running without a key; made-up projects |
+| `app/decision_table.json`, `app/saved_responses.json`, `app/sample_jobs.json` | JSON | Questions, hours, warnings, equipment and rates, changed only here; real AI responses for running without a key; made-up projects |
 | `web/index.html`, `web/style.css`, `web/app.js` | HTML, CSS, JavaScript | The screens, how they look, and what the buttons do |
 | `tests/`, `pyproject.toml`, `uv.lock` | Python, TOML | Checks the rules and the whole workflow; the packages and their versions |
 | `.github/workflows/pipeline.yml`, `Dockerfile`, `compose.yaml` | YAML, Dockerfile | What runs on every push; packs the app; runs it with https and a disk |
@@ -38,7 +37,7 @@ Once the wires are cleared, the price follows every answer. If he mentions somet
 - He sees the words behind each answer. What he taps wins over what the AI heard.
 - A failed call is tried twice more. His words stay saved, so he can try again or finish by tapping. Nothing would tell us yet if the model got worse.
 
-**Cost of one quote: about 1 cent (estimate).** A minute of speech at $0.0045 (`gpt-transcribe`) and two readings by `gpt-6.1-terra` (800 tokens in, 600 out, at $1 and $5 per million). 1,000 customers with 40 quotes a month each (assumption) cost about $500 a month and pay $30,000. That needs sign-in, a limit on AI calls per phone, and Postgres instead of SQLite.
+**Cost of one quote: about 1 cent (estimate).** A minute of speech at $0.0045 (`gpt-transcribe`) and two readings by `gpt-6.1-terra` (800 tokens in, 600 out, at $1 and $5 per million). 1,000 customers with 40 quotes a month (assumption) cost about $500 and pay $30,000. That needs sign-in, a limit on AI calls, and Postgres.
 
 ## From merge to live
 
@@ -48,7 +47,7 @@ Once the wires are cleared, the price follows every answer. If he mentions somet
 | [Branch, warm cache](https://github.com/Amirshrim/SecondLook/actions/runs/52952264321/attempts/1) | 15 | 37 | 16 | 60 |
 | [The merge to main](https://github.com/Amirshrim/SecondLook/actions/runs/52954598574), cold | 16 | 22 | 16 | 44 |
 
-The image build (9 to 27) and type check (5 to 9) take the most. uv and side-by-side jobs make it fast, not the package cache.
+The image build (9 to 27) and type check (5 to 9) take the most. uv and side-by-side jobs save time, the package cache doesn't.
 
 | From merge to a running, checked version: 44 s | Time | |
 |---|---|---|
@@ -65,7 +64,7 @@ The image build (9 to 27) and type check (5 to 9) take the most. uv and side-by-
 
 ## Tools and review log
 
-Claude Code did the work as separate agents: product, screens, review, pipeline, and one that teaches Amir the code.
+Claude Code, as separate agents: product, screens, review, pipeline, and one that teaches Amir the code.
 
 | What the AI got wrong | How it was caught | Fix |
 |---|---|---|
@@ -77,4 +76,4 @@ Claude Code did the work as separate agents: product, screens, review, pipeline,
 ## Time and what's next
 
 Started 11:26 on 2026-12-31 (Israel time). First full version after about 1.5 hours, this one after about 3.5.
-**Cut:** sign-in, a Jobber connection, a link the customer can sign. **Breaks first:** the cookie, because a new phone loses his projects. Then our guessed hours. **Next week:** run the examples through the real model on a schedule, to notice if it gets worse.
+**Cut:** sign-in, a Jobber connection, a link the customer can sign. **Breaks first:** the cookie, because a new phone loses his projects. Then our guessed hours. **Next week:** run the examples through the real model every day.
