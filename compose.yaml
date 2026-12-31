@@ -1,0 +1,36 @@
+# What runs in production. Start or update it with: docker compose up --detach --wait
+# Settings that come from outside: VERSION (which commit to run), DOMAIN and OPENAI_API_KEY.
+# HTTPS_PORT is only for a machine where the usual port, 443, is taken.
+
+services:
+  # Our server. Only the https server below can reach it.
+  app:
+    image: ghcr.io/amirshrim/secondlook:${VERSION}
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      SAMPLE_JOBS: "off"
+    volumes:
+      - saved_jobs:/secondlook/data
+    restart: unless-stopped
+    # The page opens only after the database tables are ready, so if it opens, the app is healthy.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000')"]
+      start_period: 30s
+      start_interval: 1s
+
+  # Gives the page an https address, which the phone needs before it allows the microphone.
+  https:
+    image: caddy:2.11-alpine
+    command: caddy reverse-proxy --from ${DOMAIN} --to app:8000
+    ports: ["80:80", "${HTTPS_PORT:-443}:443"]
+    volumes:
+      - certificates:/data
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+
+# These stay when a new version replaces the old one.
+volumes:
+  saved_jobs:
+  certificates:
