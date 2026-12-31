@@ -94,10 +94,11 @@ async function send(method, address, body, tryAgain) {
   return null;
 }
 
-// Sends something about the current job and shows the result.
+// Sends something about the current job and shows the result. Returns true if it worked.
 async function sendJob(method, address, body) {
   const answer = await send(method, address, body, () => sendJob(method, address, body));
   if (answer) showJob(answer);
+  return answer !== null;
 }
 
 // Sends his words: a new job from the first screen, or answers to the job on the screen.
@@ -114,7 +115,7 @@ function sendWords(words) {
 }
 
 function sendAnswers(answers) {
-  sendJob("PUT", `/api/jobs/${job.id}/answers`, { answers });
+  return sendJob("PUT", `/api/jobs/${job.id}/answers`, { answers });
 }
 
 // --- Recording ---
@@ -216,8 +217,12 @@ function showHeard(factors) {
       const menu = make("select", "");
       if (!(factor.id in job.answers)) menu.append(new Option("Not checked", ""));
       menu.append(...factor.answers.map((answer) => new Option(answer, answer)));
-      menu.value = job.answers[factor.id] ?? "";
-      menu.onchange = () => sendAnswers({ [factor.id]: menu.value });
+      const savedAnswer = job.answers[factor.id] ?? "";
+      menu.value = savedAnswer;
+      menu.onchange = async () => {
+        const worked = await sendAnswers({ [factor.id]: menu.value });
+        if (!worked) menu.value = savedAnswer; // the menu always shows what the server has
+      };
       label.append(menu);
       if (job.heard_words[factor.id]) label.append(make("span", `You said: "${job.heard_words[factor.id]}"`, "small"));
       return label;
