@@ -10,7 +10,8 @@ import time
 
 from checklist import Checklist
 from openai import AsyncOpenAI
-from prompts import CLOSING, GREETING, LANGUAGES, MOVING_ON, SAFE_LINE, SAVE, UNSAFE, save_tool, talk
+from prompts import CLOSING, GREETING, LANGUAGES, MOVING_ON, SAFE_LINE, SAVE, UNSAFE, meanings, save_tool, talk
+from questions import FACTORS
 
 LIVE_MODEL = "gpt-live-1.2"  # sees video and speaks
 SAVE_MODEL = "gpt-6-luna"  # turns what was said into checklist entries
@@ -27,6 +28,7 @@ class Call:
         self.caption = ""
         self.last_voice = time.monotonic()
         self.current, self.current_since = None, 0  # the item we are asking for
+        self.picture = None  # the last picture the phone sent, taken when the model saw something
         self.waiting_results = False
         self.closing = False
 
@@ -42,8 +44,11 @@ class Call:
                 "type": "responses",
                 "responses": {
                     "model": SAVE_MODEL,
-                    "instructions": SAVE.format(language={"he": "Hebrew", "en": "English"}[self.language]),
-                    "tools": [save_tool(list(self.list.items))],
+                    "instructions": SAVE.format(
+                        language={"he": "Hebrew", "en": "English"}[self.language],
+                        meanings=meanings(FACTORS, self.list.items) if self.list.subject["priced"] else "",
+                    ),
+                    "tools": [save_tool({item: self.list.answers_for(item) for item in self.list.items})],
                 },
             },
         }
@@ -105,7 +110,7 @@ class Call:
             self.last_voice = time.monotonic()
             self.caption = ""
         elif event.type == "session.delegation.created":
-            await self.to_phone({"picture": True})  # the model has just seen something: keep a picture of it
+            await self.to_phone({"picture": True})  # the model has just seen something: ask the phone for a picture of it
         elif event.type == "response.event":
             await self.handle_saving(event.event)
         elif event.type == "error":
@@ -125,10 +130,12 @@ class Call:
     async def handle_saving(self, event):
         """The saving model asks us to save an item; we save it and answer with what is still missing."""
         if event["type"] == "response.output_item.done" and event["item"]["type"] == "function_call":
-            answer = json.loads(event["item"]["arguments"])
-            if self.list.save(**answer):
-                print("Saved:", json.dumps(answer, ensure_ascii=False), flush=True)
-                await self.to_phone({"found": {"id": answer["item"], **self.list.found[answer["item"]]}, "score": self.list.score()})
+            for detail in json.loads(event["item"]["arguments"])["items"]:
+                item = detail["item"]
+                if self.list.save(**detail, picture=self.picture):
+                    found = self.list.found[item]
+                    print("Saved:", json.dumps(detail, ensure_ascii=False), flush=True)
+                    await self.to_phone({"found": {"id": item, "state": found["state"], "note": found["note"]}, "score": self.list.score()})
             say = await self.move_to_next()
             output = {"type": "function_call_output", "call_id": event["item"]["call_id"], "output": json.dumps({"next": say}, ensure_ascii=False)}
             await self.model.send({"type": "response.item.create", "item": output})

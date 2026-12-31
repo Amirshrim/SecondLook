@@ -26,6 +26,7 @@ class LiveCall {
     this.backend.onopen = () => this.backend.send(JSON.stringify({ language, offer: this.peer.localDescription.sdp }));
     this.backend.onclose = () => this.stop('The connection was lost.');
     this.backend.onmessage = async (e) => {
+      if (this.over) return;
       const message = JSON.parse(e.data);
       if (message.problem) this.stop(message.problem);
       else if (message.ended) this.stop();
@@ -43,14 +44,18 @@ class LiveCall {
     });
   }
 
+  sendPicture(picture) { if (picture && this.backend?.readyState === WebSocket.OPEN) this.backend.send(JSON.stringify({ picture })); }
+
   mute(on) { this.stream?.getAudioTracks().forEach((track) => (track.enabled = !on)); }
 
   stop(problem) {
     if (this.over) return;
     this.over = true;
     this.stream?.getTracks().forEach((track) => track.stop());
-    this.peer?.close();
-    this.backend?.close();
+    // Tell the backend first, so it can end the call properly before the line drops
+    const online = this.backend?.readyState === WebSocket.OPEN;
+    if (online) this.backend.send('{}');
+    setTimeout(() => { this.peer?.close(); this.backend?.close(); }, online ? 1500 : 0);
     this.onEnd(problem);
   }
 }

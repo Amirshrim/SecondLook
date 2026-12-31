@@ -8,9 +8,9 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const TEXTS = {
   tree: {
     'home-line': "Dave's Tree Service wants to see the tree in your backyard.", 'home-film': 'Film the tree',
-    'home-end': 'Dave visits and sets the price', 'home-end-small': 'He arrives already knowing the job',
+    'home-end': 'Dave gets the job, with pictures', 'home-end-small': 'He checks it and sends you a price',
     'safe-line': 'Never go near wires or under loose branches. Stop before you film, and lower the phone when you walk.',
-    sub: 'Details collected, out of 100. The price comes after he visits.',
+    sub: 'Details collected, out of 100. Dave sends the price after he checks it.',
   },
   plant: {
     'home-line': 'Dave wants to see the plant in your office.', 'home-film': 'Film the plant',
@@ -52,6 +52,7 @@ $('codeform').onsubmit = async (e) => {
   $('codebox').classList.remove('bad'); void $('codebox').offsetWidth; $('codebox').classList.add('bad');
 };
 function openSpace(mine) {
+  if (mine.subject === 'owner') { location.href = 'owner.html'; return; }
   ({ subject, items } = mine);
   for (const [id, text] of Object.entries(TEXTS[subject])) $(id).textContent = text;
   show('home');
@@ -93,7 +94,7 @@ function onMessage(message) {
     $('line').textContent = message.caption; $('say').classList.add('talk');
     clearTimeout(talkTimer); talkTimer = setTimeout(() => $('say').classList.remove('talk'), 1200);
   }
-  if (message.picture) seen = takePicture();
+  if (message.picture) { seen = takePicture(); call.sendPicture(seen); }
   if (message.found) {
     found[message.found.id] = { ...message.found, picture: seen || takePicture() };
     score = message.score; drawScore(); navigator.vibrate?.(30);
@@ -127,8 +128,8 @@ function drawChips(next) {
 function takePicture() {
   const v = $('video'), c = document.createElement('canvas'), side = Math.min(v.videoWidth, v.videoHeight);
   if (!side) return '';
-  c.width = c.height = 132;
-  c.getContext('2d').drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, 132, 132);
+  c.width = c.height = 320;
+  c.getContext('2d').drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, 320, 320);
   return c.toDataURL('image/jpeg', 0.8);
 }
 
@@ -136,7 +137,7 @@ function takePicture() {
 function showResult() {
   show('result'); $('result').scrollTop = 0;
   $('sub').textContent = TEXTS[subject].sub;
-  $('headline').textContent = score >= 80 ? 'Dave is ready to visit' : score >= 50 ? 'A good start' : 'Dave will need more';
+  $('headline').textContent = score >= 80 ? 'Dave has what he needs' : score >= 50 ? 'A good start' : 'Dave will need more';
   $('score2').textContent = Math.round(score);
   $('arc2').style.strokeDashoffset = ARC;
   requestAnimationFrame(() => requestAnimationFrame(() => ($('arc2').style.strokeDashoffset = ARC * (1 - score / 100))));

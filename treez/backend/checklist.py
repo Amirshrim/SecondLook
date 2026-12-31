@@ -1,7 +1,12 @@
-"""The list of details a quote needs, what was already collected, and the score. No AI here."""
+"""The list of details a job needs, what was already collected, and the score. No AI here.
+
+For a tree, the items are the questions of decision_table.json, and an answer counts only if the table lists it.
+"""
 
 import json
 import pathlib
+
+from questions import FACTORS
 
 SUBJECTS = json.loads((pathlib.Path(__file__).parent / "subjects.json").read_text())
 TRIES = 2  # how many times we come back to an item before leaving it to Dave
@@ -11,17 +16,31 @@ class Checklist:
     def __init__(self, subject):
         self.subject = SUBJECTS[subject]
         self.items = {item["id"]: item for item in self.subject["items"]}
-        self.found = {}  # item id -> {"state": "ok" or "half", "note": "..."}
+        self.found = {}  # item id -> {"answer": from the table, "state": "ok" or "half", "note": "...", "picture": "..."}
         self.tries = dict.fromkeys(self.items, 0)  # how many times each item was given up
 
-    def save(self, item, state, note):
+    def answers_for(self, item):
+        """The answers the table allows. A plant has no table, so there it is only "Seen"."""
+        return FACTORS[item]["answers"] if self.subject["priced"] else ["Seen"]
+
+    def save(self, item, answer, sure, note, picture=None):
         """Keeps one detail. A clear answer may replace an uncertain one, never the other way round."""
-        if item not in self.items or state not in ("ok", "half"):
+        if item not in self.items or answer not in self.answers_for(item):
             return False
         if self.found.get(item, {}).get("state") == "ok":
             return False
-        self.found[item] = {"state": state, "note": str(note)[:90]}
+        if item == "wires" and answer == "None":  # a camera can't prove that there are no wires: the owner checks on site
+            answer, sure = "Not sure", False
+        if answer == "Not sure":
+            sure = False
+        elif not sure and "Not sure" in self.answers_for(item):
+            answer = "Not sure"  # the table then counts the careful number of hours; the note keeps what was seen
+        self.found[item] = {"answer": answer, "state": "ok" if sure else "half", "note": str(note)[:90], "picture": picture}
         return True
+
+    def answers(self):
+        """What the price is calculated from."""
+        return {item: found["answer"] for item, found in self.found.items()}
 
     def next(self):
         """The item to ask for now. One that didn't work waits behind the others. None when there is nothing left to try."""

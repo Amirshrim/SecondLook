@@ -27,9 +27,9 @@ def test_points_add_up_to_100():
 
 def test_uncertain_is_half_and_can_be_improved():
     c = Checklist("plant")
-    assert c.save("stem", "half", "dark") and c.score() == 10
-    assert c.save("stem", "ok", "clear") and c.score() == 20
-    assert not c.save("stem", "half", "dark again") and not c.save("roof", "ok", "?")
+    assert c.save("stem", "Seen", False, "dark") and c.score() == 10
+    assert c.save("stem", "Seen", True, "clear") and c.score() == 20
+    assert not c.save("stem", "Seen", False, "dark again") and not c.save("roof", "Seen", True, "?")
 
 
 def test_an_item_asked_in_vain_waits_behind_the_others():
@@ -95,6 +95,54 @@ def test_a_call_fills_the_checklist(phone, monkeypatch):
     assert kinds.index("response.item.create") < kinds.index("response.create")
     assert any("נשארים במקום" in event.get("content", "") for event in model.sent)
     assert settings["client"]["data_channel"]["allowed_client_events"] == [] and not server.state.busy
+
+
+def filmed_tree(**answers):
+    c = Checklist("tree")
+    for item, answer in answers.items():
+        c.save(item, answer, True, "seen")
+    server.state.scans.add(c)
+    return next(reversed(server.state.scans.all))
+
+
+def test_only_answers_from_the_table_count():
+    c = Checklist("tree")
+    assert not c.save("size", "Very tall", True, "") and c.save("size", "30 to 60 ft", True, "")
+    assert c.save("trunk", "Rot, hollow or dead", False, "maybe a hole") and c.answers()["trunk"] == "Not sure"
+
+
+def test_the_film_never_clears_the_wires():
+    c = Checklist("tree")
+    c.save("wires", "None", True, "no wires in the picture")
+    assert c.answers()["wires"] == "Not sure" and c.found["wires"]["state"] == "half"
+
+
+def test_only_the_owner_sees_scans(phone):
+    phone.post("/login", json={"code": code_for("tree")})
+    assert phone.get("/scans").status_code == 401
+
+
+def test_the_owner_checks_and_approves(phone):
+    number = filmed_tree(job="Removal", size="60 to 80 ft", under="House, pool or fence", access="People only", drag="Long and sloped",
+                         trunk="Rot, hollow or dead", stump="Yes", haul="Yes", wires="Near or touching")  # fmt: skip
+    phone.post("/login", json={"code": code_for("owner")})
+    scan = phone.get("/scans").json()[0]
+    assert scan["open"] == ["wires"] and [o["with_crane"] for o in scan["options"]] == [False, True]
+    assert phone.post(f"/scans/{number}/approve", json={"price": 5000}).status_code == 409
+    scan = phone.post(f"/scans/{number}", json={"answers": {"crane": "No"}, "utility_called": True}).json()
+    assert scan["open"] == [] and [o["price"] for o in scan["options"]] == [18 * 240 + 260 + 200]
+    assert phone.post(f"/scans/{number}/approve", json={"price": 5000}).json()["approved"] == 5000
+
+
+def test_a_trim_can_be_approved_from_the_film_once_wires_are_cleared(phone):
+    number = filmed_tree(job="Trim", size="Up to 30 ft")
+    assert state_open(number) == ["wires"]
+    server.state.scans.change(number, {"wires": "None"}, False)
+    assert state_open(number) == []
+
+
+def state_open(number):
+    return server.state.scans.view(number)["open"]
 
 
 def test_the_call_ends_when_its_time_is_over(monkeypatch):

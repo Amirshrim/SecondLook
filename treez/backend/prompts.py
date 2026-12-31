@@ -49,26 +49,44 @@ Delegation policy
 - Do not delegate for small talk or for something you only guess."""
 
 
-SAVE = """You save details from a video call. Call save_item once for every item that the assistant says it sees on camera,
-or that the customer answered. state: "ok" when it is clear, "half" when it is partly seen or uncertain.
+SAVE = """You save details from a video call. Call save_items with every item that the assistant says it sees on camera,
+or that the customer answered. Pick the answer from the list. sure: false when it is partly seen or a guess.
 note: at most 10 words in {language}, only facts from the call, sizes as "about". Never write that there are no wires or cables.
-After saving, answer with the tool's "next" line only."""
+After saving, answer with the tool's "next" line only.
+{meanings}"""
 
 
-def save_tool(ids):
+def save_tool(answers):
+    """The form the AI fills. `answers` holds the allowed answers of every item, so it can't invent one."""
+    text = {"type": "string"}
+    choices = [
+        {
+            "type": "object",
+            "properties": {
+                "item": {"type": "string", "enum": [item]},
+                "answer": {"type": "string", "enum": allowed},
+                "sure": {"type": "boolean"},
+                "note": text,
+            },
+            "required": ["item", "answer", "sure", "note"],
+            "additionalProperties": False,
+        }
+        for item, allowed in answers.items()
+    ]
     return {
         "type": "function",
-        "name": "save_item",
-        "description": "Save one detail of the checklist.",
+        "name": "save_items",
+        "description": "Save details of the checklist.",
         "strict": True,
         "parameters": {
             "type": "object",
-            "properties": {
-                "item": {"type": "string", "enum": ids},
-                "state": {"type": "string", "enum": ["ok", "half"]},
-                "note": {"type": "string"},
-            },
-            "required": ["item", "state", "note"],
+            "properties": {"items": {"type": "array", "items": {"anyOf": choices}}},
+            "required": ["items"],
             "additionalProperties": False,
         },
     }
+
+
+def meanings(factors, items):
+    """What an answer needs before it counts, from the decision table."""
+    return "\n".join(f"{item}: {factors[item]['question']} {factors[item].get('heard_if', '')}" for item in items if item in factors)

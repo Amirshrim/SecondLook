@@ -1,6 +1,6 @@
 """A full run against the real model, with a video as the camera and a recorded answer as the customer.
 
-Start the backend first, then: uv run tests/live/run.py <invitation code> <folder for the results>
+Start the backend first, then: uv run tests/live/run.py plant <its code> <folder for the results>   (or tree)
 Uses Google Chrome. Saves pictures, everything the page showed, and the guide's voice (voice.webm).
 """
 
@@ -13,12 +13,12 @@ import time
 from playwright.sync_api import sync_playwright
 
 HERE = pathlib.Path(__file__).parent
-code, results = sys.argv[1], pathlib.Path(sys.argv[2])
-browser_name = sys.argv[3] if len(sys.argv) > 3 else "chrome"
+subject, code, results = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
+browser_name = sys.argv[4] if len(sys.argv) > 4 else "chrome"
 results.mkdir(parents=True, exist_ok=True)
-flags = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", f"--use-file-for-fake-video-capture={HERE / 'plant.mjpeg'}",
+flags = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", f"--use-file-for-fake-video-capture={HERE / f'{subject}.mjpeg'}",
          "--autoplay-policy=no-user-gesture-required", "--enable-unsafe-swiftshader"]  # fmt: skip
-answer = HERE / "answer.wav"
+answer = HERE / f"{subject}.wav"
 if answer.exists():
     flags.append(f"--use-file-for-fake-audio-capture={answer}%noloop")
 RECORD_VOICE = """() => { const a = document.getElementById('voice'); const wait = setInterval(() => { if (!a.srcObject) return; clearInterval(wait);
@@ -61,7 +61,12 @@ with sync_playwright() as p:
         page.click("#finish")
         page.wait_for_timeout(2500)
     page.screenshot(path=results / "result.png")
-    print("Result:", page.text_content("#score2"), "|", page.evaluate("[...document.querySelectorAll('#finds .row')].map((r) => r.innerText.replace(/\\n/g, ': '))"))
+    print(
+        "Result:",
+        page.text_content("#score2"),
+        "|",
+        page.evaluate("[...document.querySelectorAll('#finds .row')].map((r) => r.innerText.replace(/\\n/g, ': '))"),
+    )
     (results / "log.json").write_text(json.dumps(log, ensure_ascii=False, indent=1))
     for i, line in enumerate(log):  # the last state of each sentence
         if i + 1 == len(log) or not log[i + 1][1].startswith(line[1][:12] or "?"):

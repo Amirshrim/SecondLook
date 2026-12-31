@@ -4,5 +4,5 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 *.log
-tests/live/plant.mjpeg
-tests/live/answer.wav
+tests/live/*.mjpeg
+tests/live/*.wav
