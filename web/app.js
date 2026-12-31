@@ -304,13 +304,17 @@ function showQuote() {
   const isFinished = job.actual_hours !== null;
   find("quote-text").textContent = job.quote;
   find("open-quote").onclick = () => window.open(quoteAddress());
-  loadQuoteFile();
+  for (const id of ["quote-text", "send-quote", "open-quote"]) find(id).hidden = !job.has_quote;
+  if (job.has_quote) loadQuoteFile();
   find("change-quote").hidden = isFinished;
   find("result-form").hidden = isFinished;
   find("result-form").reset();
   find("result-form").elements.right_price.value = job.price;
   find("result-text").textContent = isFinished ? describeResult(job) : "";
   showScreen("quote");
+  if (!job.has_quote && !isFinished) {
+    notify("This job has no PDF yet. Tap Change the price or an answer, and agree to the price again.");
+  }
 }
 
 const quoteAddress = () => `/api/jobs/${job.id}/quote.pdf`;

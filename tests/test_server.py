@@ -71,6 +71,12 @@ def test_the_quote_is_a_pdf_and_keeps_its_number_when_changed(phone):
     assert storage.load_quote(job["id"] + 1)["number"] == 2
 
 
+def test_a_sample_job_has_no_quote_to_send(phone):
+    sample = phone.get("/api/jobs").json()[0]
+    assert phone.get(f"/api/jobs/{sample['id']}").json()["has_quote"] is False
+    assert quoted_oak(phone)["has_quote"] is True
+
+
 def test_a_quote_with_long_texts_fits_on_one_page(phone):
     long_name = "Tall Oak Tree Care and Land Clearing Company of North Ohio"
     phone.put(
