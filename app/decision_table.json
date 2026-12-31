@@ -3,13 +3,13 @@
 
   "factors": [
     {
-      "id": "job", "label": "Job", "step": "job", "on_a_trim": "ask",
+      "id": "job", "label": "Job", "group": "The tree", "step": "job", "on_a_trim": "ask",
       "question": "Are you removing the tree or trimming it?",
       "answers": ["Removal", "Trim"],
       "evidence": ["T1 08:49: removals and trims are priced differently"]
     },
     {
-      "id": "size", "label": "Height", "step": "check", "on_a_trim": "ask",
+      "id": "size", "label": "Height", "group": "The tree", "step": "check", "on_a_trim": "ask",
       "question": "About how tall is the tree?",
       "answers": ["Up to 30 ft", "30 to 60 ft", "60 to 80 ft", "Over 80 ft", "Not sure"],
       "bring": {
@@ -21,7 +21,7 @@
       "evidence": ["T1 02:14", "https://arbostar.com/education-hub/how-to-price-your-tree-service-right"]
     },
     {
-      "id": "wires", "label": "Wires", "step": "check", "on_a_trim": "ask",
+      "id": "wires", "label": "Wires", "group": "Around it", "step": "check", "on_a_trim": "ask",
       "question": "Any wires near the tree or the drop zone?",
       "answers": ["None", "Near or touching", "Not sure"],
       "warn": {
@@ -32,7 +32,7 @@
       "evidence": ["T1 08:49", "T2 05:11", "https://www.osha.gov/etools/electric-power/overhead-line-work/line-clearance-tree-trimming-operations"]
     },
     {
-      "id": "under", "label": "Under it", "step": "check", "on_a_trim": "only if he says it",
+      "id": "under", "label": "Under it", "group": "Around it", "step": "check", "on_a_trim": "only if he says it",
       "question": "Is anything under it, like a house, a pool or a fence?",
       "answers": ["Nothing", "House, pool or fence", "Not sure"],
       "warn": {
@@ -44,7 +44,7 @@
       "evidence": ["T1 04:18", "T1 07:50", "T2 01:36", "T2 02:26", "https://www.getjobber.com/academy/tree-service-arborist/how-to-price-tree-removal/"]
     },
     {
-      "id": "crane", "label": "Crane", "step": "check", "on_a_trim": "never",
+      "id": "crane", "label": "Crane", "group": "Getting it out", "step": "check", "on_a_trim": "never",
       "question": "If price didn't matter, would you bring a crane?",
       "heard_if": "He says whether the job needs one. 'The customer doesn't want a crane' is not an answer.",
       "answers": ["Yes", "No", "Not sure"],
@@ -55,7 +55,7 @@
       "evidence": ["T2 01:36", "T2 06:39", "T1 07:50"]
     },
     {
-      "id": "drag", "label": "Drag", "step": "check", "on_a_trim": "only if he says it",
+      "id": "drag", "label": "Drag", "group": "Getting it out", "step": "check", "on_a_trim": "only if he says it",
       "question": "Is the drag to the chipper long, sloped, or both?",
       "heard_if": "He gives a length or mentions a slope. 'We'll drag it' or a plain yes is not an answer.",
       "answers": ["Short and flat", "Long or sloped", "Long and sloped", "Not sure"],
@@ -72,7 +72,7 @@
       "evidence": ["T1 02:56", "T1 07:50", "T2 05:11", "https://arbostar.com/education-hub/how-to-price-your-tree-service-right"]
     },
     {
-      "id": "access", "label": "Access", "step": "check", "on_a_trim": "only if he says it",
+      "id": "access", "label": "Access", "group": "Getting it out", "step": "check", "on_a_trim": "only if he says it",
       "question": "Can a truck or a loader get to the tree?",
       "heard_if": "He says what gets through. A gate width alone is not an answer.",
       "answers": ["Truck or loader", "People only", "Only through a neighbor", "Not sure"],
@@ -86,7 +86,7 @@
       "evidence": ["T1 02:56", "T1 04:18", "T1 07:50", "T2 03:57", "https://tcimag.tcia.org/business-strategy/be-careful-using-the-neighbors-yard-to-gain-access/"]
     },
     {
-      "id": "trunk", "label": "Trunk", "step": "check", "on_a_trim": "only if he says it",
+      "id": "trunk", "label": "Trunk", "group": "The tree", "step": "check", "on_a_trim": "only if he says it",
       "question": "Do you see any rot, hollow or dead wood?",
       "answers": ["None seen", "Rot, hollow or dead", "Not sure"],
       "warn": {
@@ -98,14 +98,14 @@
       "evidence": ["T1 02:56", "T1 07:50", "T2 02:26", "https://tcimag.tcia.org/training/rigging/climbing-and-rigging-critical-risk-ash-trees/"]
     },
     {
-      "id": "stump", "label": "Stump grinding", "step": "included", "on_a_trim": "never",
+      "id": "stump", "label": "Stump grinding", "group": "In the price", "step": "included", "on_a_trim": "never",
       "question": "Does the price include grinding the stump?",
       "answers": ["Yes", "No"],
       "bring": {"Yes": "Stump grinder"},
       "evidence": ["T1 05:23", "T1 05:42", "https://content.ces.ncsu.edu/how-to-hire-a-tree-care-professional"]
     },
     {
-      "id": "haul", "label": "Hauling wood and chips", "step": "included", "on_a_trim": "ask",
+      "id": "haul", "label": "Hauling wood and chips", "group": "In the price", "step": "included", "on_a_trim": "ask",
       "question": "Does the price include hauling the wood and chips away?",
       "answers": ["Yes", "No"],
       "evidence": ["T1 07:04", "https://content.ces.ncsu.edu/how-to-hire-a-tree-care-professional"]

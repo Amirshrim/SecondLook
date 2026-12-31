@@ -2,14 +2,20 @@
 // All the decisions and all the math are on the server.
 
 const LONGEST_RECORDING = 120000; // two minutes, in milliseconds
+const PAUSE_BETWEEN_QUESTIONS = 1400; // time to see what the last answer changed, in milliseconds
+const SHORTEST_THINKING = 2000; // so the thinking screen never just flashes by, in milliseconds
 
 let settings; // his business, his rates, questions and examples, loaded once when the page opens
 let job; // the job on the screen
-let withCrane; // which price option he picked
+let withCrane; // the price he picked when there are two: true, false, or undefined before he picks
+let priceOnScreen = 0; // the next price counts up or down from this one
+let isRecord = false; // true when he opened this job from Projects, not as the quote he works on now
+let nextQuestionTimer; // opens the next question after a short pause
 let quoteFile; // the PDF of the quote on the screen, ready to send
 
 const find = (id) => document.getElementById(id);
 const dollars = (amount) => "$" + amount.toLocaleString("en-US");
+const wait = (milliseconds) => new Promise((done) => setTimeout(done, milliseconds));
 
 // --- Small helpers ---
 
@@ -30,32 +36,52 @@ function makeButton(text, onTap, className = "") {
 }
 
 // Creates a line with text on the left and a number on the right.
-function makeLine(left, right) {
-  const line = make("span", "", "line");
+function makeLine(left, right, className = "") {
+  const line = make("span", "", "line " + className);
   line.append(make("span", left), make("span", right));
   return line;
 }
 
-// Shows only these parts of the page.
-function showScreen(...ids) {
-  for (const section of document.querySelectorAll("main section")) {
-    section.hidden = !ids.includes(section.id);
-  }
-  window.scrollTo(0, 0);
+// Draws the trunk with this many rings done.
+function makeTrunk(done) {
+  const trunk = find("trunk-picture").content.firstElementChild.cloneNode(true);
+  trunk.querySelectorAll(".ring").forEach((ring, position) => ring.classList.toggle("done", position < done));
+  return trunk;
 }
 
-// Marks one ring of the trunk for every question that is done.
-function markRings(done) {
-  document.querySelectorAll(".ring").forEach((ring, position) => ring.classList.toggle("done", position < done));
+// Remembers which job is the current quote, also after he closes the page.
+const currentQuote = {
+  read: () => localStorage.getItem("current-quote"),
+  save: (id) => localStorage.setItem("current-quote", id),
+  forget: () => localStorage.removeItem("current-quote"),
+};
+
+// Shows one screen, and marks which of the two windows it belongs to.
+function showScreen(id) {
+  clearTimeout(nextQuestionTimer);
+  const isNew = find(id).hidden;
+  for (const section of document.querySelectorAll("main section")) section.hidden = section.id !== id;
+  const isProjects = id === "projects" || (id === "quote" && isRecord);
+  find("projects-window").setAttribute("aria-current", isProjects);
+  find("quote-window").setAttribute("aria-current", !isProjects && id !== "business");
+  find("new-quote").hidden = id === "home" || id === "business";
+  if (isNew) window.scrollTo(0, 0);
 }
 
-// Shows a message at the top and scrolls to it, or hides it when there is nothing to say.
-function notify(text = "", tryAgain = null) {
+// Opens a card over the page.
+function openCard(id) {
+  clearTimeout(nextQuestionTimer);
+  find(id).showModal();
+  find(id).scrollTop = 0;
+}
+
+// Shows a message at the top, or hides it when there is nothing to say.
+function notify(text = "", { tryAgain = null, isGood = false } = {}) {
   find("notice").textContent = text;
-  find("notice").hidden = !text;
+  find("message").hidden = !text;
+  find("message").className = isGood ? "good" : "";
   find("try-again").hidden = !tryAgain;
   find("try-again").onclick = tryAgain;
-  if (text) window.scrollTo(0, 0);
 }
 
 // Turns the buttons off while we wait, so nothing is sent twice.
@@ -63,13 +89,37 @@ function setWaiting(isWaiting) {
   for (const button of document.querySelectorAll("button")) button.disabled = isWaiting;
 }
 
+// Reads the number in a field, also when it is written like "$1,500".
+const readNumber = (input) => Number(input.value.replace(/[$,\s]/g, ""));
+
+// Writes a number in a field, with a dollar sign if it is money.
+function writeNumber(input, number) {
+  input.value = input.classList.contains("money") ? dollars(number) : number;
+}
+
 // Reads a form into an object, with number fields as numbers.
 function readForm(form) {
   const values = {};
   for (const input of form.querySelectorAll("input:not([type=file]), textarea")) {
-    values[input.name] = input.type === "number" ? Number(input.value) : input.value;
+    values[input.name] = input.dataset.step ? readNumber(input) : input.value;
   }
   return values;
+}
+
+// Puts a minus and a plus around a number field. He can also type in it.
+function addSteps(input) {
+  const changeBy = (amount) => () => {
+    writeNumber(input, Math.max(0, readNumber(input) + amount));
+    input.dispatchEvent(new Event("change"));
+  };
+  const step = Number(input.dataset.step);
+  const minus = makeButton("−", changeBy(-step));
+  const plus = makeButton("+", changeBy(step));
+  minus.ariaLabel = "Less";
+  plus.ariaLabel = "More";
+  const box = make("div", "", "steps");
+  input.replaceWith(box);
+  box.append(minus, input, plus);
 }
 
 // --- Talking to the server ---
@@ -78,9 +128,12 @@ function readForm(form) {
 // tryAgain runs if there is no connection and he taps "Try again".
 async function send(method, address, body, tryAgain) {
   const isForm = body instanceof FormData;
+  clearTimeout(nextQuestionTimer); // he moved on, so no question may pop up while we wait
   setWaiting(true);
   notify();
-  const slowMessage = setTimeout(() => notify("Working on it. This can take a moment."), 1000);
+  const slowMessage = setTimeout(() => {
+    if (find("thinking").hidden) notify("Working on it. This can take a moment.", { isGood: true });
+  }, 1000);
   try {
     const response = await fetch(address, {
       method,
@@ -88,15 +141,16 @@ async function send(method, address, body, tryAgain) {
       body: isForm || !body ? body : JSON.stringify(body),
     });
     if (response.status >= 500) {
-      notify("The server had a problem. What you sent may be saved, so check the Log first.");
+      notify("The server had a problem. Check Projects, because it may be saved. If not, try again.", { tryAgain });
       return null;
     }
     const answer = await response.json();
     notify();
     if (response.ok) return answer;
+    if (response.status === 404) currentQuote.forget(); // this phone doesn't have that job any more
     notify(typeof answer.detail === "string" ? answer.detail : "Check the numbers and try again.");
   } catch {
-    notify("No connection. Stay on this page and try again.", tryAgain);
+    notify("No connection. Stay on this page and try again.", { tryAgain });
   } finally {
     clearTimeout(slowMessage);
     setWaiting(false);
@@ -111,7 +165,7 @@ async function sendJob(method, address, body) {
   return answer !== null;
 }
 
-// Sends his words: a new job from the first screen, or answers to the job on the screen.
+// Sends his words, spoken or typed: a new job from the first screen, or answers to the job on the screen.
 function sendWords(words) {
   const form = new FormData();
   if (words instanceof Blob) {
@@ -120,56 +174,116 @@ function sendWords(words) {
   } else {
     form.append("text", words);
   }
-  if (job) form.append("question", job.question.id);
-  sendJob("POST", job ? `/api/jobs/${job.id}/words` : "/api/jobs", form);
+  if (job) sendSpokenAnswers(form);
+  else sendNewJob(form);
 }
 
-function sendAnswers(answers) {
-  return sendJob("PUT", `/api/jobs/${job.id}/answers`, { answers });
+// Starts a job from his words, with the thinking screen until the answer is back.
+async function sendNewJob(form) {
+  showScreen("thinking");
+  const [newJob] = await Promise.all([send("POST", "/api/jobs", form, () => sendNewJob(form)), wait(SHORTEST_THINKING)]);
+  if (!newJob) return showScreen("home");
+  find("type-form").reset(); // only now, so a failure never loses what he typed
+  showJob(newJob);
+  askNextSoon();
+}
+
+// Sends what he said about the open questions, and tells him if the first of them is still open.
+async function sendSpokenAnswers(form) {
+  const asked = job.question?.id;
+  if (asked) form.set("question", asked);
+  const answer = await send("POST", `/api/jobs/${job.id}/words`, form, () => sendSpokenAnswers(form));
+  if (!answer) return;
+  find("type-form").reset();
+  showJob(answer);
+  if (job.question && job.question.id === asked && !job.has_unread) {
+    notify("I didn't catch an answer to the next question. Say it again or tap it.");
+  } else {
+    askNextSoon();
+  }
+}
+
+// Sends one tapped answer, shows the row it changed, and goes on to the next question.
+async function sendAnswer(id, answer) {
+  const wasOpen = !(id in job.answers) || wiresStopUs(); // clearing the wires goes on to the next question too
+  if (id === "crane") withCrane = undefined; // a new answer about the crane, so the server's first price counts
+  if (!(await sendJob("PUT", `/api/jobs/${job.id}/answers`, { answers: { [id]: answer } }))) return;
+  const row = find("row-" + id);
+  row?.classList.add("changed");
+  row?.scrollIntoView({ block: "center", behavior: "smooth" });
+  if (wasOpen) askNextSoon();
 }
 
 // --- Recording ---
 
-// Starts recording. Tapping the same button again stops it and sends it.
+// Records until he taps Done, then sends it. Cancel stops without sending.
 async function startRecording() {
-  const button = find("record-button");
   let microphone;
+  setWaiting(true); // until he allows the microphone
   try {
     microphone = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch {
     notify("The microphone is not available here. Type it instead.");
     return;
+  } finally {
+    setWaiting(false);
   }
   const recorder = new MediaRecorder(microphone);
   const pieces = [];
+  let isDone = false;
+  const stopMeter = startMeter(microphone);
+  const finish = () => {
+    isDone = true;
+    find("listening").close();
+  };
+  const timer = setTimeout(finish, LONGEST_RECORDING);
   recorder.ondataavailable = (event) => pieces.push(event.data);
   recorder.onstop = () => {
-    clearTimeout(timer);
-    setWaiting(false);
     microphone.getTracks().forEach((track) => track.stop());
-    button.textContent = "Record";
-    button.classList.remove("recording");
-    button.onclick = startRecording;
-    sendWords(new Blob(pieces, { type: recorder.mimeType }));
+    if (isDone) sendWords(new Blob(pieces, { type: recorder.mimeType }));
   };
-  const timer = setTimeout(() => recorder.stop(), LONGEST_RECORDING);
+  // Done, Cancel and the Escape key all close the card, so everything stops in one place.
+  find("listening").onclose = () => {
+    clearTimeout(timer);
+    stopMeter();
+    recorder.stop();
+  };
+  find("finish-recording").onclick = finish;
   recorder.start();
-  setWaiting(true); // only the record button works until he finishes
-  button.disabled = false;
-  button.textContent = "Recording. Tap to finish";
-  button.classList.add("recording");
-  button.onclick = () => recorder.stop();
+  notify();
+  openCard("listening");
 }
 
-// Shows the example buttons, when the server has no AI key. They fill in the text, and he sends it.
+// Shows the seconds, and moves the bars with his voice so he sees that it hears him. Returns how to stop it.
+function startMeter(microphone) {
+  const started = Date.now();
+  const sound = new AudioContext();
+  const meter = sound.createAnalyser();
+  meter.fftSize = 32; // the smallest size, which is enough for nine bars
+  sound.createMediaStreamSource(microphone).connect(meter);
+  const levels = new Uint8Array(meter.frequencyBinCount);
+  const bars = find("sound-bars").children;
+  const repeat = setInterval(() => {
+    const seconds = Math.floor((Date.now() - started) / 1000);
+    find("recording-time").textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+    meter.getByteFrequencyData(levels); // each level is 0 to 255
+    [...bars].forEach((bar, position) => (bar.style.transform = `scaleY(${0.1 + levels[position] / 280})`));
+  }, 80);
+  return () => {
+    clearInterval(repeat);
+    sound.close();
+  };
+}
+
+// Shows the example buttons, when the server has no AI key.
 // "answersFor" is the tree whose questions are on the screen, or null for the first screen.
-function showExamples(answersFor) {
+function showExamples(place, answersFor) {
   const examples = settings.examples.filter((example) => example.answers_for === answersFor);
-  find("examples").replaceChildren(
+  find(place).replaceChildren(
     ...examples.map((example) =>
       makeButton("Example: " + example.title, () => {
-        document.querySelector("#speak details").open = true;
-        find("typed-text").value = example.text;
+        find("question").close();
+        sendWords(example.text);
       }),
     ),
   );
@@ -177,144 +291,308 @@ function showExamples(answersFor) {
 
 // --- The screens ---
 
-function showBusiness() {
-  const form = find("business-form");
-  form.elements.logo.value = "";
-  if (settings.business) {
-    for (const name of ["name", "phone", "valid_days", "tax_percent", "terms"]) {
-      form.elements[name].value = settings.business[name];
-    }
-  }
-  find("logo-saved").hidden = !settings.business?.logo;
-  showScreen("business");
+// Opens the window of the current quote: where he left it, or a new one.
+async function showQuoteWindow() {
+  isRecord = false;
+  const id = currentQuote.read();
+  const isOpened = id && (await sendJob("GET", `/api/jobs/${id}`));
+  if (!isOpened) showHome();
+  else if (job.actual_hours !== null) startNewQuote(); // that job is done
 }
 
-function showRates() {
-  for (const [name, amount] of Object.entries(settings.rates)) find("rates-form").elements[name].value = amount;
-  showScreen("rates");
+// Starts a new quote. The one before it stays in Projects.
+function startNewQuote() {
+  currentQuote.forget();
+  showHome();
 }
 
-function showRecord() {
+function showHome() {
   job = null;
-  find("typed-text").value = "";
-  showExamples(null);
-  markRings(0);
-  showScreen("record", "speak");
+  isRecord = false;
+  showExamples("examples", null);
+  showScreen("home");
 }
 
 // Shows the right screen for where this job stands.
 function showJob(newJob) {
-  const sameQuestion = job?.question && job.question.id === newJob.question?.id;
+  if (job?.id !== newJob.id) {
+    withCrane = undefined;
+    priceOnScreen = 0;
+    find("agree-form").reset(); // so the last customer never ends up on this quote
+  }
   job = newJob;
-  find("typed-text").value = "";
   if (job.price) return showQuote();
 
-  if (job.question) showQuestion();
-  else showPrice();
+  isRecord = false; // a job without a price is something he works on now
+  currentQuote.save(job.id);
+  const option = chosenOption();
+  const open = job.chosen_questions.filter((id) => !(id in job.answers));
+  const action = job.answers.job === "Trim" ? "Trim" : "Remove";
+  find("job-name").textContent = `${job.answers.job ? action : "Look at"} the ${job.tree || "tree"}`;
+  find("job-trunk").replaceChildren(makeTrunk(job.question ? 7 - Math.min(open.length || 7, 7) : 7));
+  showLivePrice(option, open.length);
+  showSaid(find("said"));
+  showCraneChoice();
+  showRows(option);
+  find("bring").replaceChildren(...(option?.bring ?? []).map((item) => make("li", item)));
+  find("bring").previousElementSibling.hidden = !option?.bring.length; // the title
+  showNextStep(option, open.length);
+  showScreen("job");
 
   if (job.has_unread) {
-    const readAgain = () => sendJob("POST", `/api/jobs/${job.id}/read`);
-    notify((job.problem || "Part of what you said was not read yet.") + " You can also tap the answers.", readAgain);
-  } else if (sameQuestion) {
-    notify("I didn't catch an answer to this one. Say it again or tap it.");
+    const tryAgain = () => sendJob("POST", `/api/jobs/${job.id}/read`);
+    notify((job.problem || "Part of what you said was not read yet.") + " You can also tap the answers.", { tryAgain });
   }
 }
 
-function showQuestion() {
-  const { id, question, answers, number, total } = job.question;
-  find("question-count").textContent = total ? `Question ${number} of ${total}` : "";
-  find("question-text").textContent = question;
-  find("question-answers").replaceChildren(
-    ...answers.map((answer) => makeButton(answer, () => sendAnswers({ [id]: answer }))),
-  );
-  showExamples(job.tree);
-  markRings(number - 1);
-  showHeard(settings.factors.filter((factor) => factor.id in job.answers));
-  showScreen("question", "speak", "heard");
+// The price option he picked, or the first one. There is none until the wires are cleared.
+const chosenOption = () => job.options.find((option) => option.with_crane === withCrane) ?? job.options[0];
+
+// There are wires, or he isn't sure, and he hasn't called the utility yet.
+const wiresStopUs = () => "wires" in job.answers && !job.wires_cleared;
+
+// Shows the price at the top. It counts to the new number, so he sees what his answer changed.
+function showLivePrice(option, openQuestions) {
+  const place = find("live-price");
+  place.className = option ? "" : "no-price";
+  if (!option) {
+    let [title, reason] = ["No price yet", "It shows once we know the job and the wires."];
+    if (wiresStopUs()) {
+      [title, reason] =
+        job.answers.wires === "Not sure"
+          ? ["Check for wires first", "Then tap the wires row and answer."]
+          : ["Call the utility first", "No price near live wires."];
+    }
+    place.textContent = title;
+    find("price-status").textContent = reason;
+    priceOnScreen = 0;
+    return;
+  }
+  const rateSource = option.crew_rate === settings.rates.crew_hour ? "" : " (from your past jobs)";
+  const days = option.days === 1 ? "1 day" : `${option.days} days`;
+  find("price-status").textContent = openQuestions
+    ? `So far, still changing. ${openQuestions} to answer.`
+    : `${option.hours} hours, about ${days}, at ${dollars(option.crew_rate)} an hour${rateSource}`;
+  countTo(place, option.price);
 }
 
-// Lists these answers with a menu to correct each one, and the words it came from.
-function showHeard(factors) {
-  find("heard-answers").replaceChildren(
-    ...factors.map((factor) => {
-      const label = make("label", factor.label);
-      const menu = make("select", "");
-      if (!(factor.id in job.answers)) menu.append(new Option("Not checked", ""));
-      menu.append(...factor.answers.map((answer) => new Option(answer, answer)));
-      const savedAnswer = job.answers[factor.id] ?? "";
-      menu.value = savedAnswer;
-      menu.onchange = async () => {
-        const worked = await sendAnswers({ [factor.id]: menu.value });
-        if (!worked) menu.value = savedAnswer; // the menu always shows what the server has
+// Counts from the last price to the new one in half a second.
+function countTo(place, price) {
+  const from = priceOnScreen;
+  const started = performance.now();
+  priceOnScreen = price;
+  const step = (now) => {
+    if (priceOnScreen !== price) return; // a newer price took over
+    const part = Math.min(1, Math.max(0, (now - started) / 500));
+    place.textContent = dollars(Math.round(from + (price - from) * part));
+    if (part < 1) requestAnimationFrame(step);
+  };
+  step(started + (matchMedia("(prefers-reduced-motion: reduce)").matches ? 500 : 0));
+}
+
+// Shows what he said, with the words that became answers marked.
+function showSaid(place) {
+  let rest = job.said.join(" ");
+  const pieces = [];
+  const position = (words) => rest.toLowerCase().indexOf(words.toLowerCase());
+  const heard = Object.values(job.heard_words).sort((one, other) => position(one) - position(other));
+  for (const words of heard) {
+    const start = position(words);
+    if (start < 0) continue; // the same words were already marked, or they were written a little differently
+    pieces.push(rest.slice(0, start), make("mark", rest.slice(start, start + words.length)));
+    rest = rest.slice(start + words.length);
+  }
+  place.hidden = job.said.length === 0;
+  place.replaceChildren("“", ...pieces, rest, "”");
+}
+
+// Shows both prices side by side, once he was asked about a crane.
+function showCraneChoice() {
+  const hasTwo = job.options.length > 1 && "crane" in job.answers;
+  find("crane-choice").hidden = !hasTwo;
+  if (!hasTwo) return;
+  find("crane-choice").replaceChildren(
+    ...job.options.map((option) => {
+      const pick = () => {
+        withCrane = option.with_crane;
+        showJob(job);
       };
-      label.append(menu);
-      if (job.heard_words[factor.id]) label.append(make("span", `You said: "${job.heard_words[factor.id]}"`, "small"));
-      return label;
+      const button = makeButton(option.with_crane ? "With a crane" : "Without a crane", pick);
+      button.append(make("strong", dollars(option.price)));
+      button.setAttribute("aria-pressed", option === chosenOption());
+      return button;
     }),
   );
 }
 
-function showPrice() {
-  const hasPrice = job.options.length > 0;
-  find("warnings").replaceChildren(...job.warnings.map((warning) => make("li", warning)));
-  find("utility-called").hidden = hasPrice;
-  find("agree-form").hidden = !hasPrice;
-  find("suggestion").hidden = !hasPrice;
-  markRings(document.querySelectorAll(".ring").length);
-  find("options").replaceChildren(...job.options.map(makeOption));
-  find("agree-form").elements.tree.value = job.tree;
-  for (const name of ["customer", "customer_address", "customer_phone"]) {
-    find("agree-form").elements[name].value = job[name];
-  }
-  if (hasPrice) chooseOption(0);
-  // A removal also lists the checks nobody asked about, so nothing is hidden from him.
-  showHeard(settings.factors.filter((factor) => factor.id in job.answers || job.answers.job === "Removal"));
-  showScreen("price", "heard");
-}
-
-// Builds one price card: the hours line by line, what is added, and what to bring.
-function makeOption(option, index) {
-  const card = makeButton("", () => chooseOption(index), "option");
-  if (job.options.length > 1) {
-    card.append(makeLine(option.with_crane ? "With a crane" : "Without a crane", dollars(option.price)));
-  }
-  const rateSource = option.crew_rate === settings.rates.crew_hour ? "" : " (from your past jobs)";
-  card.append(
-    ...option.hour_lines.map((line) => makeLine(line.what, `${line.hours} h`)),
-    makeLine(`${option.hours} h x ${dollars(option.crew_rate)}${rateSource}`, dollars(option.price - option.extras_cost)),
-    ...option.extras.map((extra) => makeLine(extra.what, dollars(extra.dollars))),
+// Lists every answer under its group. A removal also lists the checks nobody asked about, so nothing is hidden.
+function showRows(option) {
+  const isListed = ({ id }) =>
+    id in job.answers || job.chosen_questions.includes(id) || id === "job" || job.answers.job === "Removal";
+  const listed = settings.factors.filter(isListed);
+  const titles = new Set(listed.map((factor) => factor.group));
+  find("rows").replaceChildren(
+    ...[...titles].flatMap((title) => {
+      const list = make("div", "", "rows");
+      list.append(...listed.filter((factor) => factor.group === title).map((factor) => makeRow(factor, option)));
+      return [make("h2", title), list];
+    }),
   );
-  if (option.bring.length > 0) card.append(make("span", "Bring: " + option.bring.join(", "), "small"));
-  return card;
+  const learned = option?.hours_by_question.past_jobs;
+  if (learned) find("rows").append(makeLine("Your past jobs like this", addedMoney(learned * option.crew_rate), "learned"));
 }
 
-// Marks the chosen card, shows its price on the trunk, and puts it in the form, where he can change it.
-function chooseOption(index) {
-  const { with_crane, price, hours, days } = job.options[index];
-  withCrane = with_crane;
-  find("suggested-price").textContent = dollars(price);
-  find("suggested-hours").textContent = `${hours} hours, about ${days === 1 ? "1 day" : `${days} days`}`;
-  find("agree-form").elements.price.value = price;
-  [...find("options").children].forEach((card, position) => {
-    card.setAttribute("aria-pressed", position === index);
-  });
+const addedMoney = (amount) => (amount < 0 ? "−" : "+") + dollars(Math.abs(Math.round(amount)));
+
+// Builds one row: the answer, what it adds to the price, and its warning. Tapping it opens the question.
+function makeRow(factor, option) {
+  const answer = job.answers[factor.id];
+  const isOpen = !answer && (factor.id === "job" || job.chosen_questions.includes(factor.id));
+  const hours = option?.hours_by_question[factor.id];
+  const extra = option?.extras[factor.id];
+  const row = makeButton("", () => openQuestion(factor), isOpen ? "row open" : "row");
+  row.id = "row-" + factor.id;
+
+  let money = "";
+  if (hours) money = addedMoney(hours * option.crew_rate);
+  if (extra) money = addedMoney(extra);
+  row.append(makeLine(factor.label, isOpen ? "Answer" : money));
+
+  let detail = answer ?? (isOpen ? "You didn't say" : 'Not checked, so it counts as "Not sure"');
+  if (option && answer && !hours && factor.add_hours?.[answer]) {
+    detail += factor.id === "under" ? ". The crane handles it" : ". Drag and access share the work, so only the longer one counts";
+  }
+  row.append(make("span", detail, "small"));
+  if (job.warnings[factor.id]) row.append(make("span", job.warnings[factor.id], "warning"));
+  return row;
 }
 
+// Sets the big button at the bottom to the one thing he should do next.
+function showNextStep(option, openQuestions) {
+  const button = find("next-step");
+  button.classList.toggle("ready", Boolean(option) && !job.question);
+  if (job.answers.wires === "Not sure" && wiresStopUs()) {
+    button.textContent = "I checked for wires";
+    button.onclick = () => openQuestion(settings.factors.find((factor) => factor.id === "wires"));
+  } else if (wiresStopUs()) {
+    button.textContent = "I called the utility";
+    button.onclick = async () => {
+      if (await sendJob("PUT", `/api/jobs/${job.id}/answers`, { utility_called: true })) askNextSoon();
+    };
+  } else if (job.question) {
+    button.textContent = openQuestions ? `Answer ${openQuestions} more` : "Answer";
+    button.onclick = () => openQuestion(job.question);
+  } else {
+    button.textContent = `Looks right, ${dollars(option.price)}`;
+    button.onclick = openAgree;
+  }
+}
+
+// Opens the next question after a short pause, unless something else needs him first.
+function askNextSoon() {
+  clearTimeout(nextQuestionTimer);
+  if (!job.question || job.has_unread || wiresStopUs()) return;
+  nextQuestionTimer = setTimeout(() => openQuestion(job.question), PAUSE_BETWEEN_QUESTIONS);
+}
+
+// Opens one question over the job: the next one, or one he wants to correct.
+function openQuestion({ id, question, answers }) {
+  const isNext = id === job.question?.id;
+  const heard = job.heard_words[id];
+  const { number, total } = job.question ?? {};
+  find("question-count").textContent = isNext && total ? `Question ${number} of ${total}` : "";
+  find("question-text").textContent = question;
+  find("question-heard").textContent = heard ? `You said: "${heard}"` : "";
+  find("question-answers").replaceChildren(
+    ...answers.map((answer) => {
+      const tap = () => {
+        find("question").close();
+        sendAnswer(id, answer);
+      };
+      const button = makeButton(answer, tap);
+      button.setAttribute("aria-pressed", job.answers[id] === answer);
+      return button;
+    }),
+  );
+  showExamples("question-examples", job.tree);
+  for (const element of find("question").querySelectorAll("[data-record], [data-type], #question-examples")) {
+    element.hidden = !isNext; // a correction is one tap
+  }
+  openCard("question");
+}
+
+// Opens the card where he decides the price and says who the quote is for.
+function openAgree() {
+  const fields = find("agree-form").elements;
+  const calculated = chosenOption().price;
+  writeNumber(fields.price, calculated);
+  for (const name of ["tree", "customer", "customer_address", "customer_phone"]) fields[name].value ||= job[name];
+  const describeDifference = () => {
+    const difference = readNumber(fields.price) - calculated;
+    find("price-difference").textContent = difference
+      ? `${dollars(Math.abs(difference))} ${difference > 0 ? "above" : "below"} what I calculated.`
+      : "This is what I calculated.";
+  };
+  fields.price.onchange = describeDifference;
+  describeDifference();
+  openCard("agree");
+}
+
+// Shows the quote as a sheet of paper. The lines are the message that goes with the PDF.
 function showQuote() {
   const isFinished = job.actual_hours !== null;
-  find("quote-text").textContent = job.quote;
+  showBrand(settings.business);
+  find("quote-customer").textContent = [job.customer, job.customer_address, job.customer_phone].filter(Boolean).join("\n");
+  const lines = (job.quote ?? "").split("\n").slice(0, -1); // the last line is his name and phone, already at the top
+  find("quote-lines").replaceChildren(
+    ...lines.map((line) => {
+      const [what, amount] = line.split(": ");
+      const isTotal = line === lines.findLast((other) => other.includes(": $")); // with sales tax, this is the full price
+      return amount ? makeLine(what, amount, isTotal ? "total" : "") : make("p", line);
+    }),
+  );
+  find("shared").hidden = true;
   find("open-quote").onclick = () => window.open(quoteAddress());
-  for (const id of ["quote-text", "send-quote", "open-quote"]) find(id).hidden = !job.has_quote;
+  for (const id of ["send-quote", "open-quote"]) find(id).hidden = !job.has_quote;
+  find("quote").querySelector(".paper").hidden = !job.has_quote;
   if (job.has_quote) loadQuoteFile();
   find("change-quote").hidden = isFinished;
-  find("result-form").hidden = isFinished;
-  find("result-form").reset();
-  find("result-form").elements.right_price.value = job.price;
-  find("result-text").textContent = isFinished ? describeResult(job) : "";
+  find("how-did-it-go").hidden = isFinished;
+  find("quote-title").textContent = isRecord ? describeName(job) : "Quote for the customer";
+  find("record").hidden = !isRecord;
+  if (isRecord) showRecord();
   showScreen("quote");
   if (!job.has_quote && !isFinished) {
     notify("This job has no PDF yet. Tap Change the price or an answer, and agree to the price again.");
   }
+}
+
+// Saves how the job went, and shows it with the other projects.
+async function saveResult(id, result) {
+  const finished = await send("POST", `/api/jobs/${id}/result`, result, () => saveResult(id, result));
+  if (!finished) return;
+  if (currentQuote.read() === String(id)) currentQuote.forget(); // it is done, so the next quote is a new one
+  if (await showProjects()) {
+    notify("Saved. After three finished jobs like this one, your prices follow your real numbers.", { isGood: true });
+  }
+}
+
+// Shows everything that was saved about a project: how it went, his words and his answers.
+function showRecord() {
+  const afterTheJob = (value) => (job.actual_hours === null ? "Not filled in yet" : value);
+  find("record-result").replaceChildren(
+    makeLine("Date", describeDay(job)),
+    makeLine("Your price", dollars(job.price)),
+    makeLine("The right price", afterTheJob(dollars(job.right_price ?? 0))),
+    makeLine("Hours I expected", job.hours),
+    makeLine("Hours it took", afterTheJob(job.actual_hours)),
+  );
+  showSaid(find("record-said"));
+  find("record-said").previousElementSibling.hidden = job.said.length === 0; // the title
+  const answered = settings.factors.filter((factor) => factor.id in job.answers);
+  find("record-answers").replaceChildren(
+    ...answered.map((factor) => makeLine(factor.label, job.answers[factor.id])),
+  );
 }
 
 const quoteAddress = () => `/api/jobs/${job.id}/quote.pdf`;
@@ -330,7 +608,7 @@ async function loadQuoteFile() {
 }
 
 // Opens the phone's share menu with the PDF and the message, so he picks texting, email or another app.
-function sendQuote() {
+async function sendQuote() {
   if (!quoteFile) {
     notify("The PDF is still loading. Tap Send again in a moment.");
     loadQuoteFile();
@@ -341,104 +619,204 @@ function sendQuote() {
     notify("This browser can't send files. Tap See the PDF, and send it from there.");
     return;
   }
-  navigator.share(quote).catch(() => {}); // he closed the menu without sending
+  const sharedJob = job;
+  const wasShared = await navigator.share(quote).then(() => true, () => false); // false: he closed the menu
+  if (wasShared && job === sharedJob) find("shared").hidden = false;
 }
 
 const describeResult = (done) =>
   `Quoted ${done.hours} hours, took ${done.actual_hours}. Right price: ${dollars(done.right_price)}.`;
 
-// Shows all his jobs. Tapping one opens it where he left it.
-async function showLog() {
-  const jobs = await send("GET", "/api/jobs", null, showLog);
-  if (!jobs) return;
-  const describeStatus = (saved) => {
-    if (!saved.price) return "Not finished. Tap to go on.";
-    return saved.actual_hours === null ? "Quoted. Tap after the job to add the real hours." : describeResult(saved);
+const describeName = (saved) => [saved.customer, saved.tree || "tree"].filter(Boolean).join(", ");
+
+// Writes the day a job was saved, such as "Dec 31". The server saves the time in UTC.
+function describeDay(saved) {
+  const date = new Date(saved.created_at.replace(" ", "T") + "Z");
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+// Opens the window with every project. Returns true if it worked.
+async function showProjects() {
+  const jobs = await send("GET", "/api/jobs", null, showProjects);
+  if (!jobs) return false;
+  find("project-cards").replaceChildren(...jobs.map(makeProjectCard));
+  showScreen("projects");
+  return true;
+}
+
+// Builds one project. A draft opens in the quote window, and the others open as a record. The rings show how far it got: draft, quoted, finished.
+function makeProjectCard(saved) {
+  const isFinished = saved.actual_hours !== null;
+  let status = "Not finished. Tap to go on.";
+  if (saved.price) status = "Quoted. How did it go?";
+  if (isFinished) status = describeResult(saved);
+  const open = () => {
+    isRecord = true;
+    sendJob("GET", `/api/jobs/${saved.id}`);
   };
-  find("log-jobs").replaceChildren(
-    ...jobs.map((saved) => {
-      const card = makeButton("", () => sendJob("GET", `/api/jobs/${saved.id}`));
-      const name = [saved.tree || "tree", saved.customer].filter(Boolean).join(", ");
-      card.append(makeLine(name, saved.price ? dollars(saved.price) : "Draft"));
-      const date = new Date(saved.created_at.replace(" ", "T") + "Z"); // the server saves the time in UTC
-      const day = date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-      card.append(make("span", `${day}. ${describeStatus(saved)}`, "small"));
-      return card;
-    }),
+  const card = makeButton("", open);
+  const text = make("span", "");
+  text.append(
+    makeLine(describeName(saved), saved.price ? dollars(saved.price) : "Draft"),
+    make("span", describeDay(saved), "small"),
+    make("span", status, isFinished ? "small" : "warning"),
   );
-  showScreen("log");
+  card.append(makeTrunk(isFinished ? 7 : saved.price ? 4 : 1), text);
+  return card;
+}
+
+// --- His business ---
+
+// Fills the top of the quote, on the quote itself and in the preview.
+function showBrand(business) {
+  const file = find("logo").files[0];
+  const logo = file ? URL.createObjectURL(file) : business?.logo && "/api/business/logo";
+  for (const place of document.querySelectorAll("[data-brand]")) {
+    const text = make("div", "");
+    text.append(make("strong", business?.name || "Your business"), make("span", business?.phone || "Your phone"));
+    place.replaceChildren(text);
+    if (logo) {
+      const picture = make("img", "");
+      picture.src = logo;
+      picture.alt = "Your logo";
+      place.prepend(picture);
+    }
+  }
+}
+
+function showBusiness() {
+  const form = find("business-form");
+  form.elements.logo.value = "";
+  for (const [name, value] of Object.entries({ ...settings.business, ...settings.rates })) {
+    if (name === "logo") continue; // the browser doesn't let us fill in a file
+    const input = form.elements[name];
+    if (input.dataset.step) writeNumber(input, value);
+    else input.value = value;
+  }
+  showBrand(settings.business);
+  showScreen("business");
+}
+
+// Saves his business, then his rates, then his logo.
+async function saveBusiness() {
+  const form = find("business-form");
+  const values = readForm(form);
+  const business = await send("PUT", "/api/business", values, saveBusiness);
+  if (!business) return;
+  settings.business = business;
+  const rates = await send("PUT", "/api/rates", values, saveBusiness);
+  if (!rates) return;
+  settings.rates = rates;
+  const logo = form.elements.logo.files[0];
+  if (logo) saveLogo(logo);
+  else finishBusiness();
+}
+
+// Sends the logo. If it can't be read, the field is emptied, so he can save without it.
+async function saveLogo(logo) {
+  const picture = new FormData();
+  picture.append("logo", logo);
+  const business = await send("PUT", "/api/business/logo", picture, () => saveLogo(logo));
+  find("logo").value = "";
+  if (business) settings.business = business;
+  showBrand(settings.business);
+  if (business) finishBusiness();
+}
+
+async function finishBusiness() {
+  await showQuoteWindow();
+  notify("Saved. Your next quote uses it.", { isGood: true });
 }
 
 // --- Connecting the buttons and opening the page ---
 
-const screens = { record: showRecord, log: showLog, business: showBusiness };
-for (const button of document.querySelectorAll("[data-goto]")) {
-  button.onclick = () => {
+for (const place of document.querySelectorAll("[data-trunk]")) place.append(makeTrunk(Number(place.dataset.trunk)));
+for (const input of document.querySelectorAll("[data-step]")) addSteps(input);
+
+// Money that he typed gets its dollar sign and comma.
+for (const input of document.querySelectorAll(".money")) {
+  input.addEventListener("change", () => writeNumber(input, readNumber(input) || 0));
+}
+
+const screens = {
+  "quote-window": showQuoteWindow,
+  "projects-window": showProjects,
+  "new-quote": startNewQuote,
+  "open-business": showBusiness,
+};
+for (const [id, open] of Object.entries(screens)) {
+  find(id).onclick = () => {
     notify();
-    screens[button.dataset.goto]();
+    open();
   };
 }
 
-find("record-button").onclick = startRecording;
+for (const button of document.querySelectorAll("[data-close]")) {
+  button.onclick = () => button.closest("dialog").close();
+}
+
+for (const button of document.querySelectorAll("[data-record]")) {
+  button.onclick = () => {
+    find("question").close();
+    startRecording();
+  };
+}
+
+for (const button of document.querySelectorAll("[data-type]")) {
+  button.onclick = () => {
+    find("question").close();
+    openCard("typing");
+  };
+}
 
 find("type-form").onsubmit = (event) => {
   event.preventDefault();
-  sendWords(find("typed-text").value);
+  find("typing").close();
+  sendWords(readForm(event.target).text);
 };
 
-find("business-form").onsubmit = async (event) => {
+find("business-form").oninput = (event) =>
+  showBrand({ ...settings.business, ...readForm(event.currentTarget) });
+
+find("business-form").onsubmit = (event) => {
   event.preventDefault();
-  const form = event.target;
-  const tryAgain = () => form.requestSubmit();
-  const business = await send("PUT", "/api/business", readForm(form), tryAgain);
-  if (!business) return;
-  settings.business = business;
-  const logo = form.elements.logo.files[0];
-  if (logo) {
-    const picture = new FormData();
-    picture.append("logo", logo);
-    // A logo that can't be read shows a message, and he goes on without it.
-    settings.business = (await send("PUT", "/api/business/logo", picture, tryAgain)) ?? business;
-  }
-  showRates();
+  saveBusiness();
 };
-
-find("rates-form").onsubmit = async (event) => {
-  event.preventDefault();
-  const rates = await send("PUT", "/api/rates", readForm(event.target), () => event.target.requestSubmit());
-  if (!rates) return;
-  settings.rates = rates;
-  showRecord();
-};
-
-find("utility-called").onclick = () =>
-  sendJob("PUT", `/api/jobs/${job.id}/answers`, { utility_called: true });
 
 find("agree-form").onsubmit = (event) => {
   event.preventDefault();
-  sendJob("POST", `/api/jobs/${job.id}/agree`, {
+  find("agree").close();
+  const agreed = {
     ...readForm(event.target),
-    with_crane: withCrane,
+    with_crane: chosenOption().with_crane,
     today: new Date().toLocaleDateString("en-CA"), // written as 2026-12-31
-  });
+  };
+  sendJob("POST", `/api/jobs/${job.id}/agree`, agreed);
 };
 
 find("send-quote").onclick = sendQuote;
 
-find("change-quote").onclick = () => sendAnswers({});
+find("change-quote").onclick = () => sendJob("PUT", `/api/jobs/${job.id}/answers`, { answers: {} });
+
+find("how-did-it-go").onclick = () => {
+  const fields = find("result-form").elements;
+  writeNumber(fields.actual_hours, job.hours);
+  writeNumber(fields.right_price, job.price);
+  openCard("result");
+};
 
 find("result-form").onsubmit = (event) => {
   event.preventDefault();
-  sendJob("POST", `/api/jobs/${job.id}/result`, readForm(event.target));
+  find("result").close();
+  saveResult(job.id, readForm(event.target));
 };
 
-// Opens the page: the first time he tells us about his business and rates, after that he can record right away.
+// Opens the page: the first time he tells us about his business and rates, after that he goes on with his quote.
 async function openPage() {
   settings = await send("GET", "/api/start", null, openPage);
   if (!settings) return;
-  if (!settings.business) showBusiness();
-  else if (!settings.rates_are_set) showRates();
-  else showRecord();
+  if (settings.business && settings.rates_are_set) showQuoteWindow();
+  else showBusiness();
 }
 
 openPage();

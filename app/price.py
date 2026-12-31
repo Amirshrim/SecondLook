@@ -9,9 +9,9 @@ MIN_PAST_JOBS = 3  # we learn only from at least this many similar jobs (assumpt
 HOURS_PER_DAY = 8  # assumption
 
 
-# Lists the hours line by line: the tree itself, then what each answer adds.
-def hour_lines(answers: dict[str, str], with_crane: bool) -> list[dict[str, Any]]:
-    # On a removal, a check he skipped counts as "Not sure", so skipping never lowers the price.
+# Gives the hours behind each question: "size" is the tree itself, the rest is what the other answers add.
+def hours_by_question(answers: dict[str, str], with_crane: bool) -> dict[str, float]:
+    # On a removal, a check he didn't answer counts as "Not sure", so skipping never lowers the price.
     counted = dict(answers)
     if answers["job"] == "Removal":
         for name in CHECKS:
@@ -24,16 +24,8 @@ def hour_lines(answers: dict[str, str], with_crane: bool) -> list[dict[str, Any]
     if with_crane:  # the crane lifts pieces out, so there is no slow lowering
         added["under"] = 0
 
-    size = answers.get("size", "Not sure")
-    lines = [
-        {"what": f"{answers['job']}, height: {size}", "hours": TABLE["base_hours"][answers["job"]][size]}
-    ]
-    for name, hours in added.items():
-        if hours:
-            lines.append(
-                {"what": f"{FACTORS[name]['label']}: {answers.get(name, 'not checked')}", "hours": hours}
-            )
-    return lines
+    tree_hours = TABLE["base_hours"][answers["job"]][answers.get("size", "Not sure")]
+    return {"size": tree_hours, **{name: hours for name, hours in added.items() if hours}}
 
 
 # Learns from his past jobs of the same type and height: how far off the hours were, and his real hourly rate.
@@ -70,21 +62,17 @@ def what_to_bring(answers: dict[str, str], with_crane: bool) -> list[str]:
 def estimate(
     answers: dict[str, str], rates: dict[str, int], past_jobs: list[dict[str, Any]], with_crane: bool
 ) -> dict[str, Any]:
-    lines = hour_lines(answers, with_crane)
-    hours_before_learning = sum(line["hours"] for line in lines)
+    hours_by = hours_by_question(answers, with_crane)
+    hours_before_learning = sum(hours_by.values())
     hours_ratio, crew_rate = learn(answers, rates["crew_hour"], past_jobs)
     hours = round(hours_before_learning * hours_ratio, 1)
     if hours != hours_before_learning:
-        lines.append({"what": "Your past jobs like this", "hours": round(hours - hours_before_learning, 1)})
+        hours_by["past_jobs"] = round(hours - hours_before_learning, 1)
 
-    extras = [
-        {"what": FACTORS[name]["label"], "dollars": rates[name]}
-        for name in ("stump", "haul")
-        if answers.get(name) == "Yes"
-    ]
+    extras = {name: rates[name] for name in ("stump", "haul") if answers.get(name) == "Yes"}
     if with_crane:
-        extras.append({"what": "Crane, one day", "dollars": rates["crane"]})
-    extras_cost = sum(extra["dollars"] for extra in extras)
+        extras["crane"] = rates["crane"]
+    extras_cost = sum(extras.values())
 
     return {
         "with_crane": with_crane,
@@ -92,7 +80,7 @@ def estimate(
         "hours": hours,
         "days": ceil(hours / HOURS_PER_DAY * 2) / 2,  # rounded up to half a day
         "crew_rate": crew_rate,
-        "hour_lines": lines,
+        "hours_by_question": hours_by,
         "extras": extras,
         "extras_cost": extras_cost,
         "hours_before_learning": hours_before_learning,  # saved, so learning never builds on itself
