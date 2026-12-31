@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f2ae49" />
     <title>Second Look</title>
     <link rel="icon" href="data:," />
@@ -10,143 +10,218 @@
     <script src="app.js" defer></script>
   </head>
   <body>
-    <!-- The cut trunk, drawn once here and shown on three screens. One outline in many sizes makes the bark and the rings. -->
+    <!-- The cut trunk. app.js copies it into every element that has data-trunk. One outline in many sizes makes the bark and the rings. -->
+    <template id="trunk-picture">
+      <svg class="trunk" viewBox="-100 -100 200 200" aria-hidden="true">
+        <use class="bark" href="#outline" />
+        <use class="wood" href="#outline" transform="scale(0.93)" />
+        <!-- Seven rings, because he is asked up to seven questions -->
+        <use class="ring" href="#outline" transform="scale(0.28)" />
+        <use class="ring" href="#outline" transform="scale(0.38)" />
+        <use class="ring" href="#outline" transform="scale(0.48)" />
+        <use class="ring" href="#outline" transform="scale(0.58)" />
+        <use class="ring" href="#outline" transform="scale(0.68)" />
+        <use class="ring" href="#outline" transform="scale(0.78)" />
+        <use class="ring" href="#outline" transform="scale(0.88)" />
+      </svg>
+    </template>
     <svg hidden>
-      <defs>
-        <path id="outline" vector-effect="non-scaling-stroke" d="M96 -21Q104 0 97 22Q91 44 76 60Q62 77 42 87Q22 96 0 96Q-22 96 -43 89Q-65 81 -78 63Q-91 44 -94 22Q-96 0 -93 -22Q-90 -43 -76 -61Q-63 -79 -43 -89Q-23 -99 0 -99Q23 -99 41 -87Q60 -75 74 -59Q89 -43 96 -21z" />
-        <symbol id="trunk" viewBox="-100 -100 200 200">
-          <use class="bark" href="#outline" />
-          <use class="wood" href="#outline" transform="scale(0.93)" />
-          <!-- Seven rings, because he is asked up to seven questions -->
-          <use class="ring" href="#outline" transform="scale(0.28)" />
-          <use class="ring" href="#outline" transform="scale(0.38)" />
-          <use class="ring" href="#outline" transform="scale(0.48)" />
-          <use class="ring" href="#outline" transform="scale(0.58)" />
-          <use class="ring" href="#outline" transform="scale(0.68)" />
-          <use class="ring" href="#outline" transform="scale(0.78)" />
-          <use class="ring" href="#outline" transform="scale(0.88)" />
-        </symbol>
-      </defs>
+      <path id="outline" vector-effect="non-scaling-stroke" d="M96 -21Q104 0 97 22Q91 44 76 60Q62 77 42 87Q22 96 0 96Q-22 96 -43 89Q-65 81 -78 63Q-91 44 -94 22Q-96 0 -93 -22Q-90 -43 -76 -61Q-63 -79 -43 -89Q-23 -99 0 -99Q23 -99 41 -87Q60 -75 74 -59Q89 -43 96 -21z" />
     </svg>
 
-    <header>
-      <strong>Second Look</strong>
-      <nav>
-        <button data-goto="record">New</button>
-        <button data-goto="log">Log</button>
-        <button data-goto="business">Setup</button>
-      </nav>
-    </header>
-
-    <p id="notice" role="alert" hidden></p>
-    <button id="try-again" hidden>Try again</button>
+    <!-- Messages: what went wrong, or that something worked -->
+    <div id="message" hidden>
+      <p id="notice" role="alert"></p>
+      <button id="try-again">Try again</button>
+    </div>
 
     <main>
-      <!-- First visit, and later from Setup: his business, then his rates -->
-      <section id="business" hidden>
-        <h1>Tell me about your business</h1>
-        <p>This goes on every quote, so it looks like yours. You only do it once.</p>
-        <form id="business-form">
-          <label>Business name<input name="name" maxlength="60" autocomplete="organization" required /></label>
-          <label>Phone<input name="phone" type="tel" maxlength="30" autocomplete="tel" required /></label>
-          <label>Logo, if you have one<input name="logo" type="file" accept="image/png,image/jpeg" /></label>
-          <p id="logo-saved" hidden>Your logo is saved. Choose a file only to replace it.</p>
-          <label>A quote is good for (days)<input name="valid_days" type="number" min="1" max="365" value="30" inputmode="numeric" required /></label>
-          <label>Sales tax you add (%), or 0<input name="tax_percent" type="number" min="0" max="30" step="any" value="0" inputmode="decimal" required /></label>
-          <label>Your usual terms<textarea name="terms" rows="3" maxlength="300">Payment is due when the job is done.</textarea></label>
-          <button class="main">Save my business</button>
-        </form>
-      </section>
-
-      <section id="rates" hidden>
-        <h1>What do you charge?</h1>
-        <p>Every price starts from your crew rate. These are starting numbers, so put in your own.</p>
-        <form id="rates-form">
-          <label>Whole crew, one hour ($)<input name="crew_hour" type="number" min="1" inputmode="numeric" required /></label>
-          <label>Crane, one day ($)<input name="crane" type="number" min="0" inputmode="numeric" required /></label>
-          <label>Grinding a stump ($)<input name="stump" type="number" min="0" inputmode="numeric" required /></label>
-          <label>Hauling wood and chips ($)<input name="haul" type="number" min="0" inputmode="numeric" required /></label>
-          <button class="main">Save my rates</button>
-        </form>
-      </section>
-
       <!-- Step 1: describe the job -->
-      <section id="record" hidden>
-        <h1>Describe the tree</h1>
+      <section id="home" class="centered" hidden>
+        <h1>What's the job today?</h1>
         <p>Say it like you'd tell your crew: what tree, where it stands, what's around it.</p>
-      </section>
-
-      <!-- Step 2: only what he left out -->
-      <section id="question" hidden>
-        <svg class="trunk" aria-hidden="true"><use href="#trunk" /></svg>
-        <p id="question-count"></p>
-        <h1 id="question-text"></h1>
-        <div id="question-answers"></div>
-      </section>
-
-      <!-- Voice or typing, used in steps 1 and 2 -->
-      <section id="speak" hidden>
         <div class="on-trunk">
-          <svg class="trunk" aria-hidden="true"><use href="#trunk" /></svg>
-          <button id="record-button">Record</button>
+          <div data-trunk="0"></div>
+          <button data-record>Record</button>
         </div>
-        <details>
-          <summary>Type instead</summary>
-          <form id="type-form">
-            <textarea id="typed-text" rows="4" maxlength="2000" aria-label="What you want to say"></textarea>
-            <button class="main">Send</button>
-          </form>
-        </details>
         <div id="examples"></div>
+        <button class="plain" data-type>Type instead</button>
       </section>
 
-      <!-- Step 3: the price -->
-      <section id="price" hidden>
-        <h1>Before you say a number</h1>
-        <ul id="warnings"></ul>
-        <button id="utility-called" class="main" hidden>I called the utility</button>
-        <div id="suggestion" class="on-trunk">
-          <svg class="trunk" aria-hidden="true"><use href="#trunk" /></svg>
-          <p><strong id="suggested-price"></strong><span id="suggested-hours"></span></p>
+      <!-- While the AI reads his words -->
+      <section id="thinking" class="centered" hidden>
+        <div class="on-trunk"><div data-trunk="0"></div></div>
+        <ul role="status">
+          <li>Writing down what you said</li>
+          <li>Finding the job details</li>
+          <li>Looking for what's missing</li>
+        </ul>
+      </section>
+
+      <!-- Step 2: the job, one row for each answer, with a price that follows every change -->
+      <section id="job" hidden>
+        <div id="price-bar">
+          <div>
+            <h1 id="job-name"></h1>
+            <strong id="live-price"></strong>
+            <p id="price-status" role="status"></p>
+          </div>
+          <div id="job-trunk"></div>
         </div>
-        <div id="options"></div>
-        <form id="agree-form">
-          <label>Your price ($)<input name="price" type="number" min="1" inputmode="numeric" required /></label>
-          <label>Tree<input name="tree" maxlength="30" placeholder="red oak" /></label>
-          <label>Customer's name<input name="customer" maxlength="60" required /></label>
-          <label>Customer's address, if you want it on the quote<input name="customer_address" maxlength="100" /></label>
-          <label>Customer's phone, if you want it on the quote<input name="customer_phone" type="tel" maxlength="30" /></label>
-          <button class="main">Agree and write the quote</button>
-        </form>
+        <p id="said"></p>
+        <div id="crane-choice"></div>
+        <div id="rows"></div>
+        <h2>Bring</h2>
+        <ul id="bring"></ul>
+        <button id="next-step" class="main"></button>
       </section>
 
-      <!-- What was understood, so he can correct it. Shown with steps 2 and 3 -->
-      <section id="heard" hidden>
-        <h2>What I have so far</h2>
-        <div id="heard-answers"></div>
-      </section>
-
-      <!-- Step 4: the quote, and later the real hours -->
+      <!-- Step 4: the quote, and later how the job went -->
       <section id="quote" hidden>
         <h1>Quote for the customer</h1>
-        <p id="quote-text"></p>
+        <div class="paper">
+          <div data-brand></div>
+          <p id="quote-customer"></p>
+          <div id="quote-lines"></div>
+          <span id="shared" class="stamp" hidden>Shared</span>
+        </div>
         <button id="send-quote" class="main">Send it to the customer</button>
         <button id="open-quote">See the PDF</button>
-        <button id="change-quote">Change the price or an answer</button>
-        <form id="result-form">
-          <h2>After the job</h2>
-          <p>The next price learns from this.</p>
-          <label>Hours it really took<input name="actual_hours" type="number" min="0.5" step="0.5" inputmode="decimal" required /></label>
-          <label>The right price would have been ($)<input name="right_price" type="number" min="1" inputmode="numeric" required /></label>
-          <button class="main">Save</button>
-        </form>
+        <button id="how-did-it-go">After the job: how did it go?</button>
+        <button id="change-quote" class="plain">Change the price or an answer</button>
         <p id="result-text"></p>
       </section>
 
       <section id="log" hidden>
         <h1>Your jobs</h1>
+        <p>Tell me how each one went. The next price learns from it.</p>
         <div id="log-jobs"></div>
       </section>
+
+      <!-- First visit, and later from the menu: his business and his rates -->
+      <section id="business" hidden>
+        <h1>Your business</h1>
+        <p>This is the top of every quote. Change it and watch.</p>
+        <div class="paper"><div data-brand></div></div>
+        <form id="business-form">
+          <label for="name">Business name</label>
+          <input id="name" name="name" maxlength="60" autocomplete="organization" required />
+          <label for="phone">Phone</label>
+          <input id="phone" name="phone" type="tel" maxlength="30" autocomplete="tel" required />
+          <label for="logo">Logo, if you have one</label>
+          <input id="logo" name="logo" type="file" accept="image/png,image/jpeg" />
+          <h2>What you charge</h2>
+          <p>These are starting numbers, so put in your own.</p>
+          <div class="setting">
+            <label for="crew_hour">Whole crew, one hour</label>
+            <input id="crew_hour" name="crew_hour" class="money" data-step="10" inputmode="numeric" required />
+          </div>
+          <div class="setting">
+            <label for="crane">Crane, one day</label>
+            <input id="crane" name="crane" class="money" data-step="50" inputmode="numeric" required />
+          </div>
+          <div class="setting">
+            <label for="stump">Grinding a stump</label>
+            <input id="stump" name="stump" class="money" data-step="10" inputmode="numeric" required />
+          </div>
+          <div class="setting">
+            <label for="haul">Hauling wood and chips</label>
+            <input id="haul" name="haul" class="money" data-step="10" inputmode="numeric" required />
+          </div>
+          <h2>On the quote</h2>
+          <div class="setting">
+            <label for="tax_percent">Sales tax you add (%), or 0</label>
+            <input id="tax_percent" name="tax_percent" type="number" min="0" max="30" step="any" value="0" data-step="0.5" inputmode="decimal" required />
+          </div>
+          <div class="setting">
+            <label for="valid_days">Good for (days)</label>
+            <input id="valid_days" name="valid_days" type="number" min="1" max="365" value="30" data-step="5" inputmode="numeric" required />
+          </div>
+          <label for="terms">Your usual terms</label>
+          <textarea id="terms" name="terms" rows="3" maxlength="300">Payment is due when the job is done.</textarea>
+          <button class="main">Save</button>
+        </form>
+      </section>
     </main>
+
+    <nav aria-label="Main">
+      <button data-goto="log">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>Jobs
+      </button>
+      <button data-goto="home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>New
+      </button>
+      <button data-goto="business">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11zM10 20v-6h4v6" /></svg>Business
+      </button>
+    </nav>
+
+    <!-- Cards that slide up over the page. The browser closes them with the Escape key too. -->
+
+    <!-- Recording, for a new job or for an answer -->
+    <dialog id="listening" class="centered" aria-label="Recording">
+      <h1>I'm listening</h1>
+      <p id="recording-time">0:00</p>
+      <!-- app.js moves the bars with his voice -->
+      <div id="sound-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="on-trunk">
+        <div data-trunk="0"></div>
+        <button id="finish-recording">Done</button>
+      </div>
+      <button class="plain" data-close>Cancel</button>
+    </dialog>
+
+    <dialog id="typing" aria-labelledby="typing-title">
+      <button class="close" data-close aria-label="Close">×</button>
+      <h1 id="typing-title">Type it</h1>
+      <form id="type-form">
+        <textarea name="text" rows="5" maxlength="2000" aria-labelledby="typing-title" required></textarea>
+        <button class="main">Send</button>
+      </form>
+    </dialog>
+
+    <!-- One question. Also opens when he taps a row to correct it -->
+    <dialog id="question" aria-labelledby="question-text">
+      <button class="close" data-close aria-label="Close">×</button>
+      <p id="question-count"></p>
+      <h1 id="question-text"></h1>
+      <p id="question-heard"></p>
+      <div id="question-answers"></div>
+      <div id="question-examples"></div>
+      <button class="outlined" data-record>Say it, or say all the rest</button>
+      <button class="plain" data-type>Type instead</button>
+    </dialog>
+
+    <!-- Step 3: he decides the price -->
+    <dialog id="agree" aria-labelledby="agree-title">
+      <button class="close" data-close aria-label="Close">×</button>
+      <h1 id="agree-title">What's your price?</h1>
+      <form id="agree-form">
+        <input name="price" class="money big" data-step="50" inputmode="numeric" aria-labelledby="agree-title" required />
+        <p id="price-difference" role="status"></p>
+        <label for="tree">Tree</label>
+        <input id="tree" name="tree" maxlength="30" placeholder="red oak" />
+        <label for="customer">Customer's name</label>
+        <input id="customer" name="customer" maxlength="60" autocomplete="off" required />
+        <label for="customer_address">Address, if you want it on the quote</label>
+        <input id="customer_address" name="customer_address" maxlength="100" autocomplete="off" />
+        <label for="customer_phone">Phone, if you want it on the quote</label>
+        <input id="customer_phone" name="customer_phone" type="tel" maxlength="30" autocomplete="off" />
+        <button class="main">Agree and write the quote</button>
+      </form>
+    </dialog>
+
+    <!-- Step 5, after the job -->
+    <dialog id="result" aria-labelledby="result-title">
+      <button class="close" data-close aria-label="Close">×</button>
+      <h1 id="result-title">How did it go?</h1>
+      <form id="result-form">
+        <label for="actual_hours">Hours it really took</label>
+        <input id="actual_hours" name="actual_hours" type="number" class="big" min="0.5" step="any" data-step="0.5" inputmode="decimal" required />
+        <label for="right_price">The right price would have been</label>
+        <input id="right_price" name="right_price" class="money big" data-step="50" inputmode="numeric" required />
+        <button class="main">Save</button>
+      </form>
+    </dialog>
   </body>
 </html>

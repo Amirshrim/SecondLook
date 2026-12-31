@@ -54,7 +54,7 @@ def test_rotten_tree_gets_a_lift_only_where_it_fits():
 
 def test_the_lines_add_up_to_the_price():
     result = estimate(OAK, RATES, past_jobs(3), with_crane=True)
-    assert round(sum(line["hours"] for line in result["hour_lines"]), 1) == result["hours"]
+    assert round(sum(result["hours_by_question"].values()), 1) == result["hours"]
     assert round(result["hours"] * result["crew_rate"]) + result["extras_cost"] == result["price"]
 
 

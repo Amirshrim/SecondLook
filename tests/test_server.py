@@ -105,6 +105,7 @@ def test_a_logo_must_be_a_picture(phone):
     assert phone.put("/api/business/logo", files={"logo": picture.getvalue()}).json()["logo"] is True
     phone.put("/api/business", json=BUSINESS)  # changing other details keeps the logo
     assert phone.get("/api/start").json()["business"]["logo"] is True
+    assert phone.get("/api/business/logo").content.startswith(b"\x89PNG")
     assert phone.get(f"/api/jobs/{quoted_oak(phone)['id']}/quote.pdf").status_code == 200
 
 
@@ -132,6 +133,15 @@ def test_no_price_near_wires_until_the_utility_is_called(phone):
     assert job["options"] == [] and agree(phone, job, 100).status_code == 409
     job = phone.put(f"/api/jobs/{job['id']}/answers", json={"utility_called": True}).json()
     assert job["options"][0]["hours"] == 16
+
+
+def test_the_early_price_waits_for_the_wires_and_cannot_be_agreed_to(phone):
+    job = phone.post("/api/jobs", data={"text": OAK}).json()
+    assert job["options"] == []
+    job = tap(phone, job, {"wires": "None"})
+    # 8 hours, plus 2 under it and 2 for the drag: what he didn't answer counts as "Not sure".
+    assert job["question"] and job["options"][0]["hours"] == 12
+    assert agree(phone, job, 3000).status_code == 409
 
 
 def test_failed_ai_keeps_the_words_and_he_can_go_on(phone, monkeypatch):

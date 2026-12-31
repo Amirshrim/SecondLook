@@ -2,7 +2,7 @@
 
 Describe the tree, answer a few questions, get a price. A phone page for the person who prices tree removals with the customer standing there. What it does and why: [docs/PRD.md](docs/PRD.md).
 
-**Start it:** install [uv](https://docs.astral.sh/uv/getting-started/installation/), run `uv run uvicorn app.server:app`, open http://localhost:8000. Without a key it runs on saved AI responses: tap **Example: Oak by the house**, then **Send**. Any other text is saved, and you answer by tapping. For the real AI, copy `.env.example` to `.env` and put an OpenAI key in it. Phones allow the microphone only over https.
+**Start it:** install [uv](https://docs.astral.sh/uv/getting-started/installation/), run `uv run uvicorn app.server:app`, open http://localhost:8000. Without a key it runs on saved AI responses: tap **Example: Oak by the house**. Anything else you say is saved, and you answer by tapping. For the real AI, copy `.env.example` to `.env` and put an OpenAI key in it. Phones allow the microphone only over https.
 
 ## How it works
 
@@ -16,7 +16,7 @@ businesses (name, logo, tax) ── owners (cookie id, rates) ──< jobs (answ
                                                                  └── quotes (number, PDF)
 ```
 
-The first time, he tells us about his business and sets his rates. The AI picks answers from the table, and code asks up to five checks he left out, then what the price includes. Code calculates the price, and he agrees or types his own. After three of his own finished jobs of the same type and height, the next price uses their real hours and right prices.
+The first time, he tells us about his business and sets his rates. The AI picks answers from the table, and code asks up to five checks he left out, then what the price includes. Once the wires are cleared, the price follows every answer. He agrees or sets his own. After three of his own finished jobs of the same type and height, the next price uses their real hours and right prices.
 
 | File | Language | What it does |
 |---|---|---|
@@ -28,7 +28,7 @@ The first time, he tells us about his business and sets his rates. The AI picks 
 | `app/storage.py`, `app/schema.sql` | Python, SQL | Saves and loads; the five tables |
 | `app/decision_table.json` | JSON | Questions, answers, hours, warnings, equipment, starting rates. To change one, edit only this file |
 | `app/saved_responses.json`, `app/sample_jobs.json` | JSON | AI responses for running without a key; made-up jobs that fill the log and never affect a price |
-| `web/index.html`, `web/style.css`, `web/app.js` | HTML, CSS, JavaScript | The screens, how they look (with the title font), and what the buttons do |
+| `web/index.html`, `web/style.css`, `web/app.js` | HTML, CSS, JavaScript | The screens and cards, how they look (with the title font), and what the buttons do |
 | `tests/` | Python | Questions, price and quote, and the whole workflow |
 | `pyproject.toml`, `uv.lock` | TOML | The packages and their exact versions |
 | `.github/workflows/pipeline.yml` | YAML | What runs on every push |

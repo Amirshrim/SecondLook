@@ -165,6 +165,15 @@ def load_unread_recordings(job_id: int) -> list[dict[str, Any]]:
         return [dict(row) for row in rows]
 
 
+# Loads everything he said about this job as text, oldest first.
+def load_words(job_id: int) -> list[str]:
+    with open_database() as database:
+        rows = database.execute(
+            "SELECT text FROM recordings WHERE job_id = ? AND text IS NOT NULL ORDER BY id", (job_id,)
+        )
+        return [row["text"] for row in rows]
+
+
 # Keeps the text of a recording and deletes the sound, which is no longer needed.
 def save_transcript(recording_id: int, text: str) -> None:
     with open_database() as database:

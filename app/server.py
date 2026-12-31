@@ -181,7 +181,8 @@ def describe_job(job: dict[str, Any], owner_id: str, problem: str | None = None)
         number = len([asked for asked in chosen if asked in answers]) + 1
         question = {**FACTORS[name], "number": number, "total": len(chosen)}
 
-    ready = question is None and wires_are_cleared(answers, job["utility_called"])
+    # The price shows while he still answers, but never before the wires are cleared.
+    can_price = "job" in answers and wires_are_cleared(answers, job["utility_called"])
     # Only his own finished jobs count. The made-up samples must never change his price.
     own_jobs = [saved for saved in storage.load_jobs(owner_id) if not saved["is_sample"]]
     past_jobs = [saved for saved in own_jobs if saved["actual_hours"] is not None]
@@ -193,9 +194,10 @@ def describe_job(job: dict[str, Any], owner_id: str, problem: str | None = None)
         "customer_phone": quote.get("customer_phone", ""),
         "problem": problem,
         "has_unread": bool(storage.load_unread_recordings(job["id"])),
+        "said": storage.load_words(job["id"]),
         "question": question,
         "warnings": warnings(answers, job["utility_called"]),
-        "options": price_options(answers, rates_of(owner_id), past_jobs) if ready else [],
+        "options": price_options(answers, rates_of(owner_id), past_jobs) if can_price else [],
     }
 
 
@@ -237,6 +239,14 @@ def set_logo(owner_id: Owner, logo: UploadFile) -> dict[str, Any] | None:
             422, "This logo is not a picture we can read. Everything else was saved."
         ) from error
     return describe_business(owner_id)
+
+
+@app.get("/api/business/logo")
+def show_logo(owner_id: Owner) -> Response:
+    business = storage.load_business(owner_id)
+    if business is None or business["logo"] is None:
+        raise HTTPException(404, "There is no logo yet.")
+    return Response(business["logo"], media_type="image/png")
 
 
 @app.put("/api/rates")
@@ -298,12 +308,11 @@ def agree_on_price(owner_id: Owner, job: Job, agreed: AgreedPrice) -> dict[str, 
     refuse_if_finished(job)
     business = storage.load_business(owner_id)
     if business is None:
-        raise HTTPException(
-            409, "Tell us about your business in Setup first, so the quote has your name on it."
-        )
-    options = describe_job(job, owner_id)["options"]
+        raise HTTPException(409, "Tell us about your business first, so the quote has your name on it.")
+    described = describe_job(job, owner_id)
+    options = described["options"]
     option = next((option for option in options if option["with_crane"] == agreed.with_crane), None)
-    if option is None:
+    if option is None or described["question"]:
         raise HTTPException(409, "Answer the questions first, then agree to a price.")
     old_quote = storage.load_quote(job["id"])
     number = old_quote["number"] if old_quote else storage.next_quote_number(owner_id)
