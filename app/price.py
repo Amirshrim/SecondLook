@@ -49,6 +49,15 @@ def learn(answers: dict[str, str], crew_rate: int, past_jobs: list[dict[str, Any
     return sum(hours_ratios) / len(similar), round(sum(hourly_rates) / len(similar))
 
 
+# Lists the equipment. The crane and the loader depend on more than one answer, so they are handled here.
+def what_to_bring(answers: dict[str, str], with_crane: bool) -> list[str]:
+    useful = dict(answers)
+    if answers.get("access") == "People only":  # the drag suggests a loader, but no loader can get in
+        useful.pop("drag", None)
+    items = [FACTORS[name].get("bring", {}).get(answer) for name, answer in useful.items()]
+    return [item for item in items if item] + (["Crane"] if with_crane else [])
+
+
 # Calculates one full estimate, with or without a crane.
 def estimate(
     answers: dict[str, str], rates: dict[str, int], past_jobs: list[dict[str, Any]], with_crane: bool
@@ -69,7 +78,6 @@ def estimate(
         extras.append({"what": "Crane, one day", "dollars": rates["crane"]})
     extras_cost = sum(extra["dollars"] for extra in extras)
 
-    bring = [FACTORS[name].get("bring", {}).get(answer) for name, answer in answers.items()]
     return {
         "with_crane": with_crane,
         "price": round(hours * crew_rate) + extras_cost,
@@ -80,7 +88,7 @@ def estimate(
         "extras": extras,
         "extras_cost": extras_cost,
         "hours_before_learning": hours_before_learning,  # saved, so learning never builds on itself
-        "bring": [item for item in bring if item] + (["Crane"] if with_crane else []),
+        "bring": what_to_bring(answers, with_crane),
     }
 
 

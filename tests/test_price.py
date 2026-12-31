@@ -39,6 +39,12 @@ def test_pine_t2_0136_shows_both_prices():
     assert "Crane" in with_crane["bring"] and "Crane" not in without_crane["bring"]
 
 
+def test_no_loader_where_only_people_fit():
+    assert not any("loader" in item for item in estimate(OAK, RATES, [], with_crane=False)["bring"])
+    truck_fits = {**OAK, "access": "Truck or loader"}
+    assert any("loader" in item for item in estimate(truck_fits, RATES, [], with_crane=False)["bring"])
+
+
 def test_the_lines_add_up_to_the_price():
     result = estimate(OAK, RATES, past_jobs(3), with_crane=True)
     assert round(sum(line["hours"] for line in result["hour_lines"]), 1) == result["hours"]
