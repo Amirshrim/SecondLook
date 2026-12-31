@@ -14,6 +14,7 @@ let nextQuestionTimer; // opens the next question after a short pause
 let quoteFile; // the PDF of the quote on the screen, ready to send
 
 const find = (id) => document.getElementById(id);
+const hoursText = (hours) => (hours === 1 ? "1 hour" : `${hours} hours`);
 const dollars = (amount) => "$" + amount.toLocaleString("en-US");
 const wait = (milliseconds) => new Promise((done) => setTimeout(done, milliseconds));
 
@@ -460,7 +461,11 @@ function showRows(option) {
     find("rows").append(make("h2", "Your own questions"), list);
   }
   const learned = option?.hours_by_question.past_jobs;
-  if (learned) find("rows").append(makeLine("Your past jobs like this", addedMoney(learned * option.crew_rate), "learned"));
+  if (learned) {
+    const change = `${hoursText(Math.abs(learned))} ${learned > 0 ? "added" : "less"}`;
+    const reason = `your past jobs like this took ${learned > 0 ? "longer" : "less time"}`;
+    find("rows").append(makeLine(`${change}: ${reason}`, addedMoney(learned * option.crew_rate), "learned"));
+  }
 }
 
 const addedMoney = (amount) => (amount < 0 ? "−" : "+") + dollars(Math.abs(Math.round(amount)));
@@ -489,7 +494,7 @@ function makeRow(factor, option) {
 }
 
 const describeRemark = ({ hours }) =>
-  hours === null ? "You didn't say" : hours ? `Adds ${hours} hours` : "Adds nothing";
+  hours === null ? "You didn't say" : hours ? `Adds ${hoursText(hours)}` : "Adds nothing";
 
 // Builds the row of one remark, in his own words. Tapping it asks how many hours it adds.
 function makeRemarkRow(remark, option) {
@@ -575,7 +580,7 @@ function openRemark(remark) {
   const isKnown = remark.last_hours !== null;
   find("remark-source").textContent = isKnown ? "From your own questions" : "You also mentioned";
   find("remark-question").textContent = isKnown
-    ? `Is it here too? Last time you added ${remark.last_hours} hours.`
+    ? `Is it here too? Last time you added ${hoursText(remark.last_hours)}.`
     : "This isn't in the price. How many hours does it add?";
   field.value = remark.hours || remark.last_hours || "";
   find("remark-form").onsubmit = (event) => {
@@ -871,7 +876,7 @@ find("result-form").onsubmit = async (event) => {
   find("result").close();
   if (!(await sendJob("POST", `/api/jobs/${job.id}/result`, readForm(event.target)))) return;
   if (currentQuote.read() === String(job.id)) currentQuote.forget(); // it is done, so the next quote is a new one
-  if (await showProjects()) notify("Saved. After three finished jobs like this one, your prices follow your real numbers.", { isGood: true });
+  if (await showProjects()) notify("Saved. Your next price for a job like this one learns from it.", { isGood: true });
 };
 
 // Opens the page: the first time he tells us about his business and rates, after that he goes on with his quote.

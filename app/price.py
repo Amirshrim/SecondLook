@@ -5,7 +5,7 @@ from typing import Any
 
 from app.questions import CHECKS, FACTORS, TABLE
 
-MIN_PAST_JOBS = 3  # we learn only from at least this many similar jobs (assumption)
+JOBS_TO_TRUST = 3  # from this many similar jobs on, the price fully follows them (assumption)
 HOURS_PER_DAY = 8  # assumption
 
 
@@ -29,6 +29,7 @@ def hours_by_question(answers: dict[str, str], with_crane: bool) -> dict[str, fl
 
 
 # Learns from his past jobs of the same type and height: how far off the hours were, and his real hourly rate.
+# One job moves us a third of the way to his real numbers, two jobs two thirds, three or more all the way.
 def learn(answers: dict[str, str], crew_rate: int, past_jobs: list[dict[str, Any]]) -> tuple[float, int]:
     similar = [
         past
@@ -37,11 +38,14 @@ def learn(answers: dict[str, str], crew_rate: int, past_jobs: list[dict[str, Any
         and past["answers"].get("size") == answers.get("size")
         and past["right_price"] > past["extras_cost"]  # otherwise nothing was left to pay the crew
     ]
-    if len(similar) < MIN_PAST_JOBS:
+    if not similar:
         return 1, crew_rate
     hours_ratios = [past["actual_hours"] / past["hours_before_learning"] for past in similar]
     hourly_rates = [(past["right_price"] - past["extras_cost"]) / past["actual_hours"] for past in similar]
-    return sum(hours_ratios) / len(similar), round(sum(hourly_rates) / len(similar))
+    trust = min(len(similar) / JOBS_TO_TRUST, 1)
+    real_ratio = sum(hours_ratios) / len(similar)
+    real_rate = sum(hourly_rates) / len(similar)
+    return 1 + (real_ratio - 1) * trust, round(crew_rate + (real_rate - crew_rate) * trust)
 
 
 # Lists the equipment, without anything that another answer rules out.

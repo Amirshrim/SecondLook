@@ -17,7 +17,7 @@ businesses (name, logo, tax) ── owners (cookie id, rates) ──< jobs (answ
                                                                  └── quotes (number, PDF)
 ```
 
-First he enters his business and rates. Then there are two windows: the quote he works on, and all his projects. Code asks up to five checks he left out. If he mentions something the table lacks, such as a wasp nest, he says how many hours it adds, and from the next job the app asks about it by itself. Once the wires are cleared, the price follows every answer, and he agrees or sets his own. After three finished jobs of the same type and height, the next price uses their real hours and right prices.
+First he enters his business and rates. Then there are two windows: the quote he works on, and all his projects. Code asks up to five checks he left out. If he mentions something the table lacks, such as a wasp nest, he says how many hours it adds, and from the next job the app asks about it by itself. Once the wires are cleared, the price follows every answer, and he agrees or sets his own. The next price also learns from finished jobs of the same type and height: one job moves it a third of the way to his real hours and rate, three all the way.
 
 | File | Language | What it does |
 |---|---|---|
@@ -66,6 +66,8 @@ Claude Code did the work as separate agents: product, screens, review, pipeline,
 
 | What the AI got wrong | How it was caught | Fix |
 |---|---|---|
+| Something he said that is not in the decision table, such as a wasp nest, was dropped without a word | Amir, asking what happens with something new | `765e104` |
+| The product didn't learn new things from one job to the next | Amir, asking about learning on the go | `6fede90` |
 | Opening two quotes quickly could send one customer the other one's PDF | Reviewing agent, slowing the first PDF down | `2eae92f` |
 | Made-up jobs replaced the owner's rate: he set $350 an hour and got $240 | Reviewing agent, pricing a pine as a new owner | `b21f06e` |
 | He could get seven questions instead of five | Building agent, running the rules twice in a row | `8ef32c5` |

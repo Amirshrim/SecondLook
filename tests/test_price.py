@@ -1,3 +1,5 @@
+import pytest
+
 from app.price import estimate, learn, price_options, wires_are_cleared
 from app.questions import CHECKS, TABLE
 
@@ -79,9 +81,13 @@ def test_wires_block_the_price_until_the_utility_is_called():
     assert wires_are_cleared({"wires": "Near or touching"}, utility_called=True)
 
 
-def test_learns_from_three_similar_jobs():
+def test_learns_a_third_more_from_each_of_the_first_three_similar_jobs():
+    # His jobs took 1.5 times the hours, at $120 an hour instead of $240.
+    assert learn(EASY, 240, []) == (1, 240)
+    assert learn(EASY, 240, past_jobs(1)) == (pytest.approx(1 + 0.5 / 3), 200)
+    assert learn(EASY, 240, past_jobs(2)) == (pytest.approx(1 + 1 / 3), 160)
     assert learn(EASY, 240, past_jobs(3)) == (1.5, 120)
-    assert learn(EASY, 240, past_jobs(2)) == (1, 240)
+    assert learn(EASY, 240, past_jobs(4)) == (1.5, 120)
     assert learn(EASY, 240, past_jobs(3, size="Up to 30 ft")) == (1, 240)
     too_cheap = [{**past, "right_price": 100} for past in past_jobs(3)]  # less than its extras of $200
     assert learn(EASY, 240, too_cheap) == (1, 240)
