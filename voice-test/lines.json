@@ -27,7 +27,7 @@
  {
   "id": "plant-wires-ask",
   "en": "Are there cables or a socket near it? Show me, without touching.",
-  "he": "יש ליד הצמח כבלים או שקע? הראו לי, בלי לגעת."
+  "he": "הראו לי אם יש כבלים או שקע ליד הצמח. אל תיגעו בהם."
  },
  {
   "id": "plant-wires-got",
@@ -62,7 +62,7 @@
  {
   "id": "plant-gate-got",
   "en": "Nice, I can see the leaves well.",
-  "he": "יפה, רואים את העלים מצוין."
+  "he": "יפה מאוד, עכשיו רואים טוב את העלים."
  },
  {
   "id": "plant-path-ask",
@@ -142,7 +142,7 @@
  {
   "id": "tree-lost",
   "en": "I can't see the tree. Point the phone at it.",
-  "he": "לא רואים את העץ. כוונו אליו את הטלפון."
+  "he": "העץ לא בתמונה. כוונו אליו את הטלפון."
  },
  {
   "id": "up",
@@ -157,22 +157,22 @@
  {
   "id": "left",
   "en": "Turn a little to the left.",
-  "he": "קצת שמאלה."
+  "he": "פנו קצת שמאלה."
  },
  {
   "id": "right",
   "en": "Turn a little to the right.",
-  "he": "קצת ימינה."
+  "he": "פנו קצת ימינה."
  },
  {
   "id": "closer",
   "en": "Zoom in a little.",
-  "he": "עשו קצת זום פנימה."
+  "he": "הגדילו קצת את הזום."
  },
  {
   "id": "wider",
   "en": "Zoom out a little.",
-  "he": "עשו קצת זום החוצה."
+  "he": "הקטינו קצת את הזום."
  },
  {
   "id": "hold",
