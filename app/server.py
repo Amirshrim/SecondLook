@@ -241,6 +241,7 @@ def set_logo(owner_id: Owner, logo: UploadFile) -> dict[str, Any] | None:
     return describe_business(owner_id)
 
 
+# His saved logo, for the top of the quote on the screen.
 @app.get("/api/business/logo")
 def show_logo(owner_id: Owner) -> Response:
     business = storage.load_business(owner_id)
